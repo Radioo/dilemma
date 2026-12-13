@@ -51,6 +51,10 @@ It works only on SOUND VOLTEX BOOTH (`KFC:J:A:A:2013060300`).
 - The result screen shows the FAST and SLOW counts on the line under the judgement counts.
 - The letters and digits are the game's own, recoloured. dilemma ships no images.
 
+### Lobby jump
+
+- On music select, BT-D moves the cursor straight to a song that has an online lobby waiting for players.
+
 ### Audio and video offsets
 
 - On the matching screen the card reader keypad sets two offsets in 1 ms steps from -64 to +64: 8 and 2 for audio,
