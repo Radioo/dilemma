@@ -1,0 +1,28 @@
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @version_major@,@version_minor@,@version_patch@,@version_commits@
+PRODUCTVERSION @version_major@,@version_minor@,@version_patch@,@version_commits@
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS @version_flags@
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "dilemma, a hook DLL for SOUND VOLTEX"
+            VALUE "FileVersion", "@version_text@"
+            VALUE "InternalName", "dilemma"
+            VALUE "OriginalFilename", "dilemma.dll"
+            VALUE "ProductName", "dilemma"
+            VALUE "ProductVersion", "@version_text@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

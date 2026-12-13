@@ -1,0 +1,9 @@
+#pragma once
+
+#include <string_view>
+
+namespace dilemma {
+
+inline constexpr std::string_view version = "@version_text@";
+
+}

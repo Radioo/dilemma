@@ -1,0 +1,9 @@
+{
+  "name": "dilemma",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "asiosdk",
+    "catch2",
+    "safetyhook"
+  ]
+}

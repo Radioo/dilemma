@@ -1,0 +1,125 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(dilemma LANGUAGES CXX RC)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "dilemma hooks a 32-bit game and must be built as x86")
+endif()
+
+find_package(safetyhook CONFIG REQUIRED)
+find_package(unofficial-asiosdk CONFIG REQUIRED)
+find_package(Catch2 3 CONFIG REQUIRED)
+
+add_library(asio_host STATIC)
+target_link_libraries(asio_host PRIVATE unofficial::asiosdk::host)
+target_include_directories(asio_host
+                           PUBLIC $<TARGET_PROPERTY:unofficial::asiosdk::host,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_options(asio_host PRIVATE /W0)
+
+add_library(dilemma_core STATIC
+    src/core/afp_math.cpp
+    src/core/afp_pose.cpp
+    src/core/afp_timeline.cpp
+    src/core/asio_output.cpp
+    src/core/config.cpp
+    src/core/cut_rects.cpp
+    src/core/device_clock.cpp
+    src/core/dsound_buffer.cpp
+    src/core/dsound_emu.cpp
+    src/core/keypad_presses.cpp
+    src/core/knob_filter.cpp
+    src/core/lobby_songs.cpp
+    src/core/menu_ticks.cpp
+    src/core/relocations.cpp
+    src/core/song_clock.cpp
+    src/core/tick_grid.cpp
+    src/features/afp_clips.cpp
+    src/features/fast_slow_indicator.cpp
+    src/features/knob_input.cpp
+    src/features/machine_handover.cpp
+    src/features/near_timing.cpp
+    src/features/network_pump.cpp
+    src/features/offset_rows.cpp
+    src/features/play_offsets.cpp
+    src/features/profile_offsets.cpp
+    src/features/scene_phases.cpp
+    src/features/tick_units.cpp
+    src/games/booth/afp_interp.cpp
+    src/games/booth/afp_objects.cpp
+    src/games/booth/afp_rate.cpp
+    src/games/booth/audio.cpp
+    src/games/booth/fast_slow.cpp
+    src/games/booth/frame_loop.cpp
+    src/games/booth/frame_pools.cpp
+    src/games/booth/gameplay_rate.cpp
+    src/games/booth/green_number.cpp
+    src/games/booth/hi_speed_limit.cpp
+    src/games/booth/hud_update.cpp
+    src/games/booth/install.cpp
+    src/games/booth/lobby_jump.cpp
+    src/games/booth/menu_motion.cpp
+    src/games/booth/menu_rate.cpp
+    src/games/booth/play_offsets.cpp
+    src/games/booth/saved_offsets.cpp
+    src/games/booth/snd_play.cpp
+    src/games/booth/song_ticks.cpp
+    src/games/booth/state_frames.cpp
+    src/hook/build.cpp
+    src/hook/game_log.cpp
+    src/hook/game_module.cpp
+    src/hook/qpc_wait.cpp
+    src/hook/register_calls.cpp
+)
+set(version_dir "${CMAKE_BINARY_DIR}/generated")
+add_custom_target(dilemma_version
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DOUTPUT_DIR=${version_dir}"
+            -P "${CMAKE_SOURCE_DIR}/cmake/version.cmake"
+    BYPRODUCTS "${version_dir}/dilemma_version.h" "${version_dir}/dilemma_version.rc"
+    VERBATIM)
+
+add_dependencies(dilemma_core dilemma_version)
+target_include_directories(dilemma_core PUBLIC src "${version_dir}")
+target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32)
+
+add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
+target_link_libraries(dilemma PRIVATE dilemma_core)
+
+add_executable(dilemma_default_ini src/default_ini.cpp)
+target_link_libraries(dilemma_default_ini PRIVATE dilemma_core)
+add_custom_command(
+    OUTPUT "${CMAKE_BINARY_DIR}/dilemma.ini"
+    COMMAND dilemma_default_ini
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    DEPENDS dilemma_default_ini
+    VERBATIM)
+add_custom_target(dilemma_ini ALL DEPENDS "${CMAKE_BINARY_DIR}/dilemma.ini")
+
+enable_testing()
+add_executable(dilemma_tests
+    tests/afp_math_test.cpp
+    tests/boundary_test.cpp
+    tests/config_test.cpp
+    tests/cut_rects_test.cpp
+    tests/device_clock_test.cpp
+    tests/dsound_emu_test.cpp
+    tests/keypad_presses_test.cpp
+    tests/knob_filter_test.cpp
+    tests/lobby_songs_test.cpp
+    tests/machine_handover_test.cpp
+    tests/menu_ticks_test.cpp
+    tests/near_timing_test.cpp
+    tests/play_offsets_test.cpp
+    tests/register_calls_test.cpp
+    tests/relocations_test.cpp
+    tests/song_clock_test.cpp
+    tests/tick_grid_test.cpp
+)
+target_link_libraries(dilemma_tests PRIVATE dilemma_core Catch2::Catch2WithMain)
+include(Catch)
+catch_discover_tests(dilemma_tests DISCOVERY_MODE PRE_TEST)

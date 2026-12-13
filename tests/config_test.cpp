@@ -1,0 +1,55 @@
+#include "core/config.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <filesystem>
+#include <fstream>
+
+namespace {
+
+std::filesystem::path fresh_ini(const char* name)
+{
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / name;
+    std::filesystem::remove(path);
+    return path;
+}
+
+}
+
+TEST_CASE("a missing ini is created with the defaults")
+{
+    const std::filesystem::path ini = fresh_ini("dilemma_config_defaults.ini");
+
+    const dilemma::Config config = dilemma::load_config(ini);
+
+    CHECK(std::filesystem::exists(ini));
+    CHECK(config.fps);
+    CHECK(config.audio_backend == dilemma::AudioBackend::direct_sound);
+    CHECK(config.asio_device.empty());
+    CHECK(config.audio_offset_ms == 0.0);
+    CHECK(dilemma::load_config(ini).fps);
+    std::filesystem::remove(ini);
+}
+
+TEST_CASE("every ini key is read")
+{
+    const std::filesystem::path ini = fresh_ini("dilemma_config_all.ini");
+    std::ofstream(ini) << "[fps]\nenabled=0\n[audio]\nbackend=asio\nasio_device=FlexASIO\noffset_ms=12.5\n";
+
+    const dilemma::Config config = dilemma::load_config(ini);
+
+    CHECK_FALSE(config.fps);
+    CHECK(config.audio_backend == dilemma::AudioBackend::asio);
+    CHECK(config.asio_device == "FlexASIO");
+    CHECK(config.audio_offset_ms == 12.5);
+    std::filesystem::remove(ini);
+}
+
+TEST_CASE("the song offset may move the music earlier")
+{
+    const std::filesystem::path ini = fresh_ini("dilemma_config_delay.ini");
+    std::ofstream(ini) << "[audio]\noffset_ms=-40\n";
+
+    CHECK(dilemma::load_config(ini).audio_offset_ms == -40.0);
+    std::filesystem::remove(ini);
+}

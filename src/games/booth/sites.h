@@ -1,0 +1,14 @@
+#pragma once
+
+#include "features/knob_input.h"
+
+namespace dilemma::booth::sites {
+
+inline constexpr knob_input::Sites knob_input{
+    .kfca_poll_slot{0xDD620, 0x82080},
+    .knob_delta{0x82320, {0x83, 0xF8, 0x04, 0x7C, 0x05}},
+    .knob_delta_quarter{0x822F0, {0xE8, 0x2B, 0x00, 0x00, 0x00}},
+    .tick_vol_update_slot{0xD71C8, 0x5BAF0},
+};
+
+}
