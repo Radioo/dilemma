@@ -53,3 +53,8 @@ TEST_CASE("an export is found by name and a missing one is null")
     CHECK(process_id() == GetCurrentProcessId());
     CHECK(dilemma::game::export_of<DWORD(WINAPI*)()>(kernel32(), "no_such_export") == nullptr);
 }
+
+TEST_CASE("hooking a missing export gives an empty hook")
+{
+    CHECK_FALSE(static_cast<bool>(dilemma::game::inline_hook_export(kernel32(), "no_such_export", &twice)));
+}

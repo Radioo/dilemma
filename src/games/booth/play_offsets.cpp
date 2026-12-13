@@ -145,7 +145,8 @@ bool build_display(std::uintptr_t layer)
         return false;
     }
     offset_rows::build(g_display.rows, matching::row_layout,
-        {container, *green_width - offset_rows::width(matching::row_layout), audio::song_locked()});
+        {container, *green_width - offset_rows::width(matching::row_layout, audio::song_locked()),
+            audio::song_locked()});
     afp_clips::set_visible(container, false);
     g_display.layer = layer;
     g_display.anchor = anchor;

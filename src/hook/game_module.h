@@ -76,6 +76,17 @@ template <typename Fn>
 
 template <typename Fn>
     requires std::is_function_v<Fn>
+[[nodiscard]] safetyhook::InlineHook inline_hook_export(HMODULE module, const char* name, Fn* destination)
+{
+    void* const target = reinterpret_cast<void*>(GetProcAddress(module, name));
+    if (target == nullptr) {
+        return {};
+    }
+    return safetyhook::create_inline(target, const_cast<void*>(code_pointer(destination)));
+}
+
+template <typename Fn>
+    requires std::is_function_v<Fn>
 bool replace_pointer(const PointerSite& site, Fn* destination)
 {
     return replace_pointer(site, code_pointer(destination));

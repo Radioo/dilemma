@@ -4,11 +4,21 @@
 
 #include <windows.h>
 
+#include <array>
+
 namespace dilemma {
 
 namespace {
 
-constexpr std::uint32_t booth_timestamp = 0x517913B7;
+struct KnownBuild {
+    std::uint32_t timestamp;
+    Build build;
+};
+
+constexpr std::array known_builds{
+    KnownBuild{0x517913B7, Build::booth},
+    KnownBuild{0x543E7CCD, Build::infinite_infection},
+};
 
 std::uint32_t time_date_stamp(std::uintptr_t module)
 {
@@ -18,9 +28,15 @@ std::uint32_t time_date_stamp(std::uintptr_t module)
 
 }
 
-bool is_booth(std::uintptr_t soundvoltex)
+std::optional<Build> identify_build(std::uintptr_t soundvoltex)
 {
-    return time_date_stamp(soundvoltex) == booth_timestamp;
+    const std::uint32_t timestamp = time_date_stamp(soundvoltex);
+    for (const KnownBuild& known : known_builds) {
+        if (known.timestamp == timestamp) {
+            return known.build;
+        }
+    }
+    return std::nullopt;
 }
 
 }

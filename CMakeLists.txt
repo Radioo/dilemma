@@ -68,6 +68,23 @@ add_library(dilemma_core STATIC
     src/games/booth/snd_play.cpp
     src/games/booth/song_ticks.cpp
     src/games/booth/state_frames.cpp
+    src/games/infinite_infection/afp_objects.cpp
+    src/games/infinite_infection/audio.cpp
+    src/games/infinite_infection/fast_slow.cpp
+    src/games/infinite_infection/frame_cues.cpp
+    src/games/infinite_infection/frame_loop.cpp
+    src/games/infinite_infection/gameplay_rate.cpp
+    src/games/infinite_infection/hi_speed_limit.cpp
+    src/games/infinite_infection/hud_update.cpp
+    src/games/infinite_infection/menu_rate.cpp
+    src/games/infinite_infection/install.cpp
+    src/games/infinite_infection/play_offsets.cpp
+    src/games/infinite_infection/saved_offsets.cpp
+    src/games/infinite_infection/scene_base.cpp
+    src/games/infinite_infection/song_ticks.cpp
+    src/games/infinite_infection/state_formulas.cpp
+    src/games/infinite_infection/state_frames.cpp
+    src/games/infinite_infection/result_rows.cpp
     src/hook/build.cpp
     src/hook/game_log.cpp
     src/hook/game_module.cpp

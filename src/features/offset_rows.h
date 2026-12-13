@@ -7,10 +7,17 @@
 
 namespace dilemma::offset_rows {
 
+enum class Arrangement {
+    stacked,
+    side_by_side
+};
+
 struct Layout {
     float cell_pitch = 0.0F;
     float row_pitch = 0.0F;
     float text_scale = 0.0F;
+    Arrangement arrangement = Arrangement::stacked;
+    float column_gap = 0.0F;
 };
 
 struct RowClips {
@@ -25,7 +32,7 @@ struct Rows {
     std::array<RowClips, play_offsets::settings> rows{};
 };
 
-[[nodiscard]] float width(const Layout& layout);
+[[nodiscard]] float width(const Layout& layout, bool audio_shown);
 struct Placement {
     int container;
     float left;

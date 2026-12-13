@@ -22,6 +22,7 @@ constexpr int color_multiply = 0x1004;
 constexpr int color_add = 0x1005;
 constexpr int visible = 0x1007;
 constexpr int matrix = 0x100E;
+constexpr int anchor = 0x101B;
 constexpr int local_mask = 0x1024;
 }
 
@@ -112,6 +113,20 @@ void set_mask(int clip, const CutRect& rect)
 void set_matrix(int clip, const afp_math::Matrix& matrix)
 {
     g_set_param(clip, param::matrix, address_of(matrix.data()));
+}
+
+afp_math::Matrix matrix_of(int clip)
+{
+    afp_math::Matrix matrix = afp_math::identity;
+    g_get_param(clip, param::matrix, matrix.data());
+    return matrix;
+}
+
+std::array<float, 2> anchor_of(int clip)
+{
+    std::array<float, 2> anchor{};
+    g_get_param(clip, param::anchor, anchor.data());
+    return anchor;
 }
 
 Color color_of(int clip)

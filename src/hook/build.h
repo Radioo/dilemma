@@ -1,9 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace dilemma {
 
-[[nodiscard]] bool is_booth(std::uintptr_t soundvoltex);
+enum class Build {
+    booth,
+    infinite_infection
+};
+
+[[nodiscard]] std::optional<Build> identify_build(std::uintptr_t soundvoltex);
 
 }

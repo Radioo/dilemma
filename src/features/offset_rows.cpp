@@ -38,6 +38,11 @@ constexpr const char* minus = "moji_minus";
 constexpr int label_cells = 5;
 constexpr int ones_cell = label_cells + 3;
 
+float row_width(const Layout& layout)
+{
+    return layout.cell_pitch * layout.text_scale * static_cast<float>(ones_cell + 1);
+}
+
 int glyph(int row, int cell, int depth, const Layout& layout)
 {
     const int clip = afp_clips::create(row, "g", depth);
@@ -68,9 +73,14 @@ void show_value(RowClips& clips, int value, const Layout& layout)
 
 }
 
-float width(const Layout& layout)
+float width(const Layout& layout, bool audio_shown)
 {
-    return layout.cell_pitch * layout.text_scale * static_cast<float>(ones_cell + 1);
+    const float row = row_width(layout);
+    if (layout.arrangement == Arrangement::stacked || !audio_shown) {
+        return row;
+    }
+    return row * static_cast<float>(play_offsets::settings)
+        + layout.column_gap * static_cast<float>(play_offsets::settings - 1);
 }
 
 void build(Rows& rows, const Layout& layout, const Placement& placement)
@@ -81,7 +91,12 @@ void build(Rows& rows, const Layout& layout, const Placement& placement)
         const bool shown = r != play_offsets::audio || audio_shown;
         RowClips& clips = rows.rows[r];
         clips.row = afp_clips::create(container, labels[r].name, static_cast<int>(r));
-        afp_clips::set_position(clips.row, left, layout.row_pitch * static_cast<float>(line));
+        if (layout.arrangement == Arrangement::stacked) {
+            afp_clips::set_position(clips.row, left, layout.row_pitch * static_cast<float>(line));
+        } else {
+            afp_clips::set_position(
+                clips.row, left + (row_width(layout) + layout.column_gap) * static_cast<float>(line), 0.0F);
+        }
         afp_clips::set_scale(clips.row, layout.text_scale);
         afp_clips::set_visible(clips.row, shown);
         line += shown ? 1 : 0;

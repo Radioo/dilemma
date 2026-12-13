@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "games/booth/install.h"
+#include "games/infinite_infection/install.h"
 #include "hook/build.h"
 #include "hook/game_module.h"
 
@@ -9,6 +10,7 @@
 
 #include <array>
 #include <filesystem>
+#include <optional>
 
 namespace {
 
@@ -25,11 +27,20 @@ DWORD WINAPI install(LPVOID self)
 {
     const std::filesystem::path ini = module_path(static_cast<HMODULE>(self)).replace_extension(".ini");
     const std::uintptr_t soundvoltex = game::module_base(game::wait_for_module("soundvoltex.dll"));
-    if (!is_booth(soundvoltex)) {
+    const std::optional<Build> build = identify_build(soundvoltex);
+    if (!build) {
         return 0;
     }
     game::attach(soundvoltex);
-    booth::install(load_config(ini));
+    const Config config = load_config(ini);
+    switch (*build) {
+    case Build::booth:
+        booth::install(config);
+        break;
+    case Build::infinite_infection:
+        infinite_infection::install(config);
+        break;
+    }
     return 0;
 }
 

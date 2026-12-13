@@ -35,4 +35,9 @@ inline constexpr std::array<Label, near_timing::timings> labels{
     return {{0.0F, 0.0F, 0.0F, alpha}, {tone.red, tone.green, tone.blue, 0.0F}};
 }
 
+[[nodiscard]] constexpr afp_math::Color tinted(const Tone& tone)
+{
+    return {{tone.red, tone.green, tone.blue, 1.0F}, {0.0F, 0.0F, 0.0F, 0.0F}};
+}
+
 }
