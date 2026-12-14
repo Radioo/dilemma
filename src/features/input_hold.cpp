@@ -1,0 +1,60 @@
+#include "features/input_hold.h"
+
+#include "core/memory.h"
+#include "features/machine_handover.h"
+#include "hook/game_module.h"
+
+#include <safetyhook.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace dilemma::input_hold {
+
+namespace {
+
+constexpr std::uintptr_t status_buffer_stack = 0x14;
+constexpr std::size_t status_buffer_size = 0x40;
+using StatusBuffer = std::array<std::uint8_t, status_buffer_size>;
+
+game::Global<std::uint8_t> g_song_playing{0};
+UpdateCount g_updates = nullptr;
+safetyhook::MidHook g_status_read_hook;
+std::optional<StatusBuffer> g_frame_start_status;
+bool g_held = false;
+
+void on_status_read(safetyhook::Context& ctx)
+{
+    const std::uintptr_t buffer = ctx.esp + status_buffer_stack;
+    g_held = false;
+    if (machine_handover::frame_start(g_updates())) {
+        g_frame_start_status = read<StatusBuffer>(buffer);
+        return;
+    }
+    if (g_frame_start_status && g_song_playing.get() == 0) {
+        write(buffer, *g_frame_start_status);
+        g_held = true;
+    }
+}
+
+}
+
+bool install(const Layout& layout, UpdateCount updates)
+{
+    if (!game::matches(layout.status_read)) {
+        return false;
+    }
+    g_song_playing = layout.song_playing;
+    g_updates = updates;
+    g_status_read_hook = game::mid_hook_at(layout.status_read, on_status_read);
+    return static_cast<bool>(g_status_read_hook);
+}
+
+bool held()
+{
+    return g_held;
+}
+
+}

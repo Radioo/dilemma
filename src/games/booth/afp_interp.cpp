@@ -3,7 +3,9 @@
 #include "hook/game_module.h"
 
 #include "core/afp_timeline.h"
+#include "features/afp_frame_passes.h"
 #include "games/booth/afp_layout.h"
+#include "games/booth/frame_loop.h"
 
 #include <safetyhook.hpp>
 
@@ -48,6 +50,7 @@ afp_timeline::LayerTracks* g_advancing = nullptr;
 std::optional<GameStep> g_armed_step;
 std::optional<OpenStep> g_open_step;
 std::vector<afp_pose::ColorTransform> g_color_blocks;
+afp_frame_passes::FramePasses g_frame_passes;
 
 safetyhook::InlineHook g_advance_hook;
 safetyhook::InlineHook g_draw_hook;
@@ -132,14 +135,16 @@ int __cdecl hooked_advance(std::uintptr_t layer, float dt)
         return g_advance_hook.ccall<int>(layer, dt);
     }
     g_layer_by_id[layer::id.get(layer)] = layer;
+    const afp_frame_passes::PassAdvance pass
+        = g_frame_passes.plan({.layer = layer, .timing = timing(layer), .dt = dt, .update = frame_loop::updates()});
+    layer::accumulator.set(layer, pass.accumulator);
     afp_timeline::LayerTracks& tracks = g_layers[layer].timeline;
     tracks.begin_advance(samples(layer));
-    const float accumulator = layer::accumulator.get(layer);
     afp_timeline::LayerTracks* outer = g_advancing;
     g_advancing = &tracks;
-    const int result = g_advance_hook.ccall<int>(layer, dt);
+    const int result = g_advance_hook.ccall<int>(layer, pass.dt);
     g_advancing = outer;
-    const int steps = afp_timeline::frame_steps(timing(layer), dt, accumulator);
+    const int steps = afp_timeline::frame_steps(timing(layer), pass.dt, pass.accumulator);
     tracks.end_advance(steps, samples(layer));
     if (steps != 0) {
         g_layers[layer].stepped_by_game = false;

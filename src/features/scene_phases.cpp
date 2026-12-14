@@ -1,6 +1,7 @@
 #include "features/scene_phases.h"
 
 #include "core/memory.h"
+#include "features/machine_handover.h"
 
 #include <unordered_map>
 
@@ -12,39 +13,35 @@ namespace CBaseScene {
 constexpr Field<std::int32_t> phase{0x2C};
 }
 
-struct PhaseEntry {
-    std::int32_t phase;
-    std::uint64_t entered;
+struct PhaseChange {
+    std::int32_t from;
+    std::uint64_t update;
 };
 
-std::unordered_map<std::uintptr_t, PhaseEntry> g_phase_entered;
-
-bool pass_through_phase(std::int32_t phase)
-{
-    return phase % 2 == 0;
-}
+std::unordered_map<std::uintptr_t, PhaseChange> g_phase_changes;
 
 }
 
-int update_holding_pass_through_phases(safetyhook::InlineHook& hook, const SceneUpdate& call, std::uint64_t update)
+int update_holding_phase_switch_for_the_frame(
+    safetyhook::InlineHook& hook, const SceneUpdate& call, std::uint64_t update)
 {
     const std::uintptr_t scene = call.scene;
+    if (phase_switch_held(scene, update)) {
+        CBaseScene::phase.set(scene, g_phase_changes.at(scene).from);
+        return hook.thiscall<int>(scene, call.a, call.b);
+    }
     const std::int32_t phase = CBaseScene::phase.get(scene);
-    PhaseEntry& entry = g_phase_entered[scene];
-    if (entry.phase != phase) {
-        entry = {phase, update};
-    }
     const int result = hook.thiscall<int>(scene, call.a, call.b);
-    const std::int32_t next = CBaseScene::phase.get(scene);
-    if (next == phase) {
-        return result;
+    if (CBaseScene::phase.get(scene) != phase) {
+        g_phase_changes[scene] = {phase, update};
     }
-    if (pass_through_phase(phase) && next == phase + 1 && entry.entered == update) {
-        CBaseScene::phase.set(scene, phase);
-        return result;
-    }
-    entry = {next, update + 1};
     return result;
+}
+
+bool phase_switch_held(std::uintptr_t scene, std::uint64_t update)
+{
+    const auto change = g_phase_changes.find(scene);
+    return change != g_phase_changes.end() && machine_handover::later_in_same_frame(change->second.update, update);
 }
 
 }

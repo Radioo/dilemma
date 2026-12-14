@@ -2,6 +2,7 @@
 
 #include "core/knob_filter.h"
 #include "core/menu_ticks.h"
+#include "features/input_hold.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -55,6 +56,7 @@ safetyhook::InlineHook g_knob_delta_hook;
 safetyhook::InlineHook g_knob_delta_quarter_hook;
 std::array<Knob, kfca_device::knobs> g_knobs;
 std::array<MenuKnob, menu_knobs> g_menu_knobs;
+int g_held_updates = 0;
 
 std::int64_t steady_now_ms()
 {
@@ -62,12 +64,30 @@ std::int64_t steady_now_ms()
         .count();
 }
 
+void hold_knobs()
+{
+    for (Knob& knob : g_knobs) {
+        knob.delta = 0;
+        knob.quarter = 0;
+    }
+    for (MenuKnob& menu : g_menu_knobs) {
+        menu.ticks_30 = 0;
+        menu.ticks_45 = 0;
+    }
+}
+
 void __fastcall hooked_kfca_poll(std::uintptr_t device, void*)
 {
     g_poll(device);
     game_log::on_game_thread();
+    if (input_hold::held()) {
+        hold_knobs();
+        ++g_held_updates;
+        return;
+    }
     const std::int64_t now_ms = steady_now_ms();
-    const int frames_per_update = g_frames_per_update();
+    const int frames_per_update = g_frames_per_update() * (1 + g_held_updates);
+    g_held_updates = 0;
     for (int index = 0; index < kfca_device::knobs; ++index) {
         const int now = read<std::uint16_t>(kfca_device::knobs_now.at(device) + 2 * index);
         const int before = read<std::uint16_t>(kfca_device::knobs_before.at(device) + 2 * index);

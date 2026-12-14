@@ -2,6 +2,7 @@
 
 #include "features/frame_branch.h"
 #include "features/machine_handover.h"
+#include "features/switch_holds.h"
 #include "games/infinite_infection/frame_loop.h"
 #include "hook/game_module.h"
 
@@ -135,10 +136,28 @@ void on_set_state(safetyhook::Context& ctx)
     machine_handover::note_request(ctx.eax, frame_loop::updates());
 }
 
+switch_holds::SwitchHolds g_switch_holds;
+bool g_runs_count_frames = false;
+
+int run_holding_own_switches(const machine_handover::Fields& fields, std::uintptr_t machine, std::uintptr_t function)
+{
+    const std::uint64_t update = frame_loop::updates();
+    g_switch_holds.before_run(machine);
+    const std::uintptr_t state_before = fields.current.get(machine);
+    const machine_handover::RunCounts runs_before = machine_handover::run_counts(fields, machine);
+    const machine_handover::RunOutcome outcome = machine_handover::run_with_outcome(fields, machine, function, update);
+    if (outcome.own_switch) {
+        g_switch_holds.after_own_switch(fields, machine, state_before, update);
+    }
+    if (g_runs_count_frames) {
+        machine_handover::count_run_as_frame(fields, machine, runs_before);
+    }
+    return outcome.result;
+}
+
 int __cdecl run_state_func(std::uintptr_t machine)
 {
-    return machine_handover::run(
-        machine_handover::state_func, machine, g_state_func_hook.trampoline().address(), frame_loop::updates());
+    return run_holding_own_switches(machine_handover::state_func, machine, g_state_func_hook.trampoline().address());
 }
 
 __declspec(naked) void state_func_thunk()
@@ -153,8 +172,8 @@ __declspec(naked) void state_func_thunk()
 
 int __cdecl run_member_state_func(std::uintptr_t machine)
 {
-    return machine_handover::run(machine_handover::member_state_func, machine,
-        g_member_state_func_hook.trampoline().address(), frame_loop::updates());
+    return run_holding_own_switches(
+        machine_handover::member_state_func, machine, g_member_state_func_hook.trampoline().address());
 }
 
 __declspec(naked) void member_state_func_thunk()
@@ -173,6 +192,16 @@ bool patches_match()
         doubled_compares, [](const game::CodePatch& patch) { return game::matches(patch.site); });
 }
 
+}
+
+void start_update(std::uint64_t update)
+{
+    g_switch_holds.start_update(update);
+}
+
+void count_runs_as_frames(bool counting)
+{
+    g_runs_count_frames = counting;
 }
 
 bool install()

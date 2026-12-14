@@ -7,7 +7,7 @@
 #include "features/knob_input.h"
 #include "features/machine_handover.h"
 #include "features/network_pump.h"
-#include "features/scene_phases.h"
+#include "features/switch_holds.h"
 #include "games/booth/frame_loop.h"
 #include "games/booth/game_layout.h"
 #include "games/booth/state_frames.h"
@@ -30,24 +30,17 @@ constexpr CodeSite state_func{0x19380, {0x8B, 0x46, 0x10, 0x33, 0xD2}};
 constexpr CodeSite member_state_func{0x323D0, {0x33, 0xC9, 0x39, 0x4E, 0x20}};
 constexpr CodeSite state_func_set_state{0x18E00, {0x89, 0x48, 0x10, 0xC7, 0x40}};
 constexpr CodeSite member_state_func_set_state{0x27B40, {0x8B, 0x4C, 0x24, 0x04, 0x8B}};
-constexpr CodeSite scene_update{0x79D40, {0x51, 0x53, 0x56, 0x8B, 0xF1}};
-constexpr CodeSite music_select_scene_update{0x4C100, {0x53, 0x56, 0x8B, 0xF1, 0x8B}};
 constexpr CodeSite warning_scene_update{0x34C80, {0x51, 0x57, 0x8B, 0xF9, 0x8B}};
 constexpr CodeSite preview_countdown{0x4B330, {0x83, 0xEC, 0x0C, 0x53, 0x8B}};
-constexpr CodeSite scene_task_update{0x7C460, {0x83, 0xEC, 0x0C, 0x56, 0x8B}};
 constexpr CodeSite matching_wait_update{0x5C670, {0x55, 0x8B, 0xEC, 0x83, 0xE4}};
 constexpr CodeSite card_unit_poll_body{0x816B9, {0x8D, 0x46, 0x12, 0x50, 0x0F}};
 constexpr std::uintptr_t card_unit_poll_done = 0x81AFE;
+constexpr CodeSite credit_process_update{0x5440, {0x53, 0x56, 0xE8, 0xD9, 0xF0}};
 constexpr CodeSite warning_state_dispatch{0x34D95, {0x83, 0xF8, 0x14, 0x0F, 0x87}};
 constexpr std::uintptr_t warning_state_dispatch_done = 0x34E95;
 constexpr network_pump::Layout network_pump{
     .pump_call{0x1C2C, {0xE8, 0x3F, 0x4A, 0x08, 0x00}},
-    .retry_wait{{0x877C6, {0x2C, 0x01, 0x00, 0x00, 0xA3}}, {0x59, 0x02, 0x00, 0x00, 0xA3}},
-    .enabled{0x5433651},
-    .connection_state{0x33121B8},
-    .request_queue{0x5433654},
-    .connection_step{0x877A0},
-    .request_queue_step{0x86970},
+    .pump{0x86670},
 };
 constexpr CodeSite tower_led_step_compare{0x84C29, {0x38, 0x56, 0x11, 0x7E, 0x2F}};
 constexpr CodeSite appeal_card_scroll{0x365D4, {0xDB, 0x87, 0xFC, 0x31, 0x00}};
@@ -112,6 +105,7 @@ constexpr CodeSite music_select_animation_wait{0x48A75, {0x89, 0x93, 0xC0, 0x05,
 constexpr CodeSite wheel_knob_delta{0x4617E, {0x0F, 0xB7, 0xC0, 0x66, 0x3B}};
 constexpr CodeSite wheel_knob_rest{0x46186, {0x89, 0xBD, 0x20, 0x04, 0x00}};
 constexpr std::uintptr_t wheel_knob_rest_skipped = 0x4618C;
+constexpr CodeSite wheel_selecting{0x46316, {0xE8, 0x05, 0xE2, 0x03, 0x00}};
 constexpr CodeSite wheel_decision{0x464A6, {0x66, 0x83, 0xFE, 0x0A, 0x7C}};
 constexpr std::uintptr_t wheel_step_next = 0x46551;
 constexpr std::uintptr_t wheel_step_previous = 0x465C6;
@@ -163,7 +157,6 @@ constexpr Field<float> scroll{0x3200};
 namespace globals {
 constexpr game::Global<double> scroll_keep_weight{0xDFDC8};
 constexpr game::Global<double> scroll_snap_distance{0xDFE08};
-constexpr game::Global<std::int32_t> scene_updates_since_attach{0x5433008};
 constexpr game::Global<std::int32_t> matching_wait_phase{0x5430BC0};
 constexpr game::Global<std::int32_t> matching_wait_step{0x5430BC4};
 }
@@ -172,13 +165,11 @@ safetyhook::InlineHook g_state_func_hook;
 safetyhook::InlineHook g_member_state_func_hook;
 safetyhook::MidHook g_state_func_set_state_hook;
 safetyhook::MidHook g_member_state_func_set_state_hook;
-safetyhook::InlineHook g_scene_update_hook;
-safetyhook::InlineHook g_music_select_scene_update_hook;
 safetyhook::InlineHook g_preview_countdown_hook;
-safetyhook::InlineHook g_scene_task_update_hook;
 safetyhook::InlineHook g_matching_wait_update_hook;
 std::uint64_t g_matching_wait_due = 0;
 safetyhook::MidHook g_card_unit_poll_hook;
+safetyhook::InlineHook g_credit_process_update_hook;
 safetyhook::InlineHook g_warning_scene_update_hook;
 safetyhook::MidHook g_warning_state_dispatch_hook;
 std::uint64_t g_warning_state_due = 0;
@@ -192,6 +183,7 @@ safetyhook::MidHook g_wheel_knob_delta_hook;
 safetyhook::MidHook g_wheel_knob_rest_hook;
 std::int16_t g_wheel_delta = 0;
 std::int16_t g_previous_wheel_delta = 0;
+safetyhook::MidHook g_wheel_selecting_hook;
 safetyhook::MidHook g_wheel_decision_hook;
 int g_wheel_steps = 0;
 bool g_wheel_decision_due = false;
@@ -203,10 +195,23 @@ void on_set_state(safetyhook::Context& ctx)
     machine_handover::note_request(ctx.eax, frame_loop::updates());
 }
 
+switch_holds::SwitchHolds g_switch_holds;
+
+int run_holding_own_switches(const machine_handover::Fields& fields, std::uintptr_t machine, std::uintptr_t function)
+{
+    const std::uint64_t update = frame_loop::updates();
+    g_switch_holds.before_run(machine);
+    const std::uintptr_t state_before = fields.current.get(machine);
+    const machine_handover::RunOutcome outcome = machine_handover::run_with_outcome(fields, machine, function, update);
+    if (outcome.own_switch) {
+        g_switch_holds.after_own_switch(fields, machine, state_before, update);
+    }
+    return outcome.result;
+}
+
 int __cdecl run_state_func(std::uintptr_t machine)
 {
-    return machine_handover::run(
-        machine_handover::state_func, machine, g_state_func_hook.trampoline().address(), frame_loop::updates());
+    return run_holding_own_switches(machine_handover::state_func, machine, g_state_func_hook.trampoline().address());
 }
 
 __declspec(naked) void state_func_thunk()
@@ -221,8 +226,8 @@ __declspec(naked) void state_func_thunk()
 
 int __cdecl run_member_state_func(std::uintptr_t machine)
 {
-    return machine_handover::run(machine_handover::member_state_func, machine,
-        g_member_state_func_hook.trampoline().address(), frame_loop::updates());
+    return run_holding_own_switches(
+        machine_handover::member_state_func, machine, g_member_state_func_hook.trampoline().address());
 }
 
 __declspec(naked) void member_state_func_thunk()
@@ -233,17 +238,6 @@ __declspec(naked) void member_state_func_thunk()
         add esp, 4
         ret
     }
-}
-
-int __fastcall hooked_scene_update(std::uintptr_t scene, void*, int a, int b)
-{
-    return scene_phases::update_holding_pass_through_phases(g_scene_update_hook, {scene, a, b}, frame_loop::updates());
-}
-
-int __fastcall hooked_music_select_scene_update(std::uintptr_t scene, void*, int a, int b)
-{
-    return scene_phases::update_holding_pass_through_phases(
-        g_music_select_scene_update_hook, {scene, a, b}, frame_loop::updates());
 }
 
 std::int32_t warning_state_id(std::uintptr_t scene)
@@ -257,14 +251,6 @@ void __stdcall hooked_preview_countdown(std::uintptr_t scene)
     if (machine_handover::frame_start(frame_loop::updates())) {
         g_preview_countdown_hook.stdcall<void>(scene);
     }
-}
-
-int __fastcall hooked_scene_task_update(std::uintptr_t scene, void*)
-{
-    if (globals::scene_updates_since_attach.get() == 0 && !machine_handover::frame_start(frame_loop::updates())) {
-        return 0;
-    }
-    return g_scene_task_update_hook.thiscall<int>(scene);
 }
 
 char __cdecl hooked_matching_wait_update()
@@ -294,9 +280,16 @@ void refresh_keypad_presses(std::uintptr_t device)
 
 void on_card_unit_poll_body(safetyhook::Context& ctx)
 {
-    if (!machine_handover::frame_start(frame_loop::updates() + 1)) {
+    if (!machine_handover::frame_start(frame_loop::updates())) {
         refresh_keypad_presses(ctx.esi);
         ctx.eip = game::address(card_unit_poll_done);
+    }
+}
+
+void __fastcall hooked_credit_process_update(std::uintptr_t process, void*)
+{
+    if (machine_handover::frame_start(frame_loop::updates())) {
+        g_credit_process_update_hook.thiscall<void>(process);
     }
 }
 
@@ -347,7 +340,7 @@ void on_wheel_knob_delta(safetyhook::Context& ctx)
     g_wheel_delta = static_cast<std::int16_t>(ctx.eax & units::low_word_mask);
     const std::int32_t state = cMusicSelect::state.get(ctx.ebp);
     const bool decision_skipped = g_wheel_decision_due;
-    g_wheel_decision_due = state == music_select_state::selecting;
+    g_wheel_decision_due = false;
     if (decision_skipped || state < music_select_state::selecting || state > music_select_state::stepping_back) {
         g_wheel_steps = 0;
     }
@@ -368,6 +361,11 @@ std::int32_t wheel_step_frames(int quarter, std::int32_t knob_motion)
         return slow_step_frames;
     }
     return motion < fast_turn_quarters ? steady_step_frames : fast_step_frames;
+}
+
+void on_wheel_selecting(safetyhook::Context&)
+{
+    g_wheel_decision_due = true;
 }
 
 void on_wheel_decision(safetyhook::Context& ctx)
@@ -442,9 +440,15 @@ void install_music_select_doubled_frames()
     g_animation_wait_hook = game::mid_hook_at(music_select_animation_wait, on_music_select_animation_wait);
     g_wheel_knob_delta_hook = game::mid_hook_at(wheel_knob_delta, on_wheel_knob_delta);
     g_wheel_knob_rest_hook = game::mid_hook_at(wheel_knob_rest, on_wheel_knob_rest);
+    g_wheel_selecting_hook = game::mid_hook_at(wheel_selecting, on_wheel_selecting);
     g_wheel_decision_hook = game::mid_hook_at(wheel_decision, on_wheel_decision);
 }
 
+}
+
+void start_update(std::uint64_t update)
+{
+    g_switch_holds.start_update(update);
 }
 
 void install()
@@ -459,11 +463,8 @@ void install()
     } else {
         game_log::write("fps: unknown build, screen state timers not converted");
     }
-    g_scene_update_hook = game::inline_hook_at(scene_update, &hooked_scene_update);
-    g_music_select_scene_update_hook
-        = game::inline_hook_at(music_select_scene_update, &hooked_music_select_scene_update);
-    g_scene_task_update_hook = game::inline_hook_at(scene_task_update, &hooked_scene_task_update);
     g_card_unit_poll_hook = game::mid_hook_at(card_unit_poll_body, on_card_unit_poll_body);
+    g_credit_process_update_hook = game::inline_hook_at(credit_process_update, &hooked_credit_process_update);
     g_matching_wait_update_hook = game::inline_hook_at(matching_wait_update, &hooked_matching_wait_update);
     game::patch_constant_operand(sound_fade_step_operand);
     network_pump::install(network_pump, frame_loop::updates);

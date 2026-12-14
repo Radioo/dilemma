@@ -2,7 +2,9 @@
 
 #include "dilemma_version.h"
 #include "features/afp_clips.h"
+#include "features/input_hold.h"
 #include "features/knob_input.h"
+#include "features/pin_digits.h"
 #include "games/booth/afp_interp.h"
 #include "games/booth/afp_objects.h"
 #include "games/booth/afp_rate.h"
@@ -14,11 +16,18 @@
 #include "games/booth/hi_speed_limit.h"
 #include "games/booth/hud_update.h"
 #include "games/booth/lobby_jump.h"
+#include "games/booth/matching_wait.h"
+#include "games/booth/menu_clock.h"
 #include "games/booth/menu_motion.h"
 #include "games/booth/menu_rate.h"
+#include "games/booth/music_select_steps.h"
 #include "games/booth/play_offsets.h"
+#include "games/booth/result_steps.h"
 #include "games/booth/saved_offsets.h"
+#include "games/booth/scene_base.h"
+#include "games/booth/screen_done.h"
 #include "games/booth/sites.h"
+#include "games/booth/song_end_steps.h"
 #include "games/booth/song_ticks.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
@@ -31,9 +40,52 @@ namespace dilemma::booth {
 
 namespace {
 
+constexpr pin_digits::Layout pin_digit_sites{
+    .digit_entry{0x3D08C, {0x8B, 0x6E, 0x0C, 0x83, 0xFD}},
+    .digit_entry_done{0x3D1C7, {0x5F, 0x5D, 0x5B, 0xC3, 0xCC}},
+    .all_digits_typed{0x39BF0, {0x83, 0x78, 0x0C, 0x04, 0x1B}},
+    .all_digits_typed_return = 0x39BF7,
+};
+
+constexpr input_hold::Layout input_hold_sites{
+    .status_read{0x820EB, {0x0F, 0xB7, 0x4C, 0x24, 0x28}},
+    .song_playing{layout::globals::game_work + layout::game_work::song_playing.offset},
+};
+
 int frames_per_update()
 {
     return frame_loop::full_rate() ? 1 : 2;
+}
+
+void install_step_holds()
+{
+    if (!scene_base::install()) {
+        game_log::write("fps: unknown build, scenes and flows run their steps on every update");
+    }
+    if (!input_hold::install(input_hold_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, menus read the controller on every update");
+    }
+    if (!pin_digits::install(pin_digit_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, the PIN screen sees a typed digit half a frame early");
+    }
+    if (!result_steps::install()) {
+        game_log::write("fps: unknown build, the result screen moves on half a frame early");
+    }
+    if (!music_select_steps::install()) {
+        game_log::write("fps: unknown build, the music select moves on half a frame early");
+    }
+    if (!screen_done::install()) {
+        game_log::write("fps: unknown build, the music select and game screens finish half a frame early");
+    }
+    if (!song_end_steps::install()) {
+        game_log::write("fps: unknown build, the clear overlay moves on half a frame early");
+    }
+    if (!matching_wait::install()) {
+        game_log::write("fps: unknown build, the matching wait reacts to its skip half a frame early");
+    }
+    if (!menu_clock::install()) {
+        game_log::write("fps: unknown build, menu timers tick on every update");
+    }
 }
 
 void install_frame_rate()
@@ -53,6 +105,7 @@ void install_frame_rate()
         game_log::write("fps: unknown build, songs keep 1/60 s ticks");
     }
     menu_rate::install();
+    install_step_holds();
     if (!afp_rate::install(libafp)) {
         game_log::write("fps: unknown libafp build, new AFP clips are not held for their first frame");
     }

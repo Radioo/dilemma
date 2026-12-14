@@ -9,6 +9,24 @@
 
 namespace {
 
+__declspec(naked) void eax_times_three()
+{
+    __asm {
+        lea eax, [eax + eax * 2]
+        ret
+    }
+}
+
+__declspec(naked) void eax_plus_first_plus_float_second()
+{
+    __asm {
+        cvttss2si ecx, dword ptr [esp + 8]
+        add eax, ecx
+        add eax, [esp + 4]
+        ret
+    }
+}
+
 __declspec(naked) void esi_plus_one()
 {
     __asm {
@@ -49,6 +67,22 @@ template <typename Fn> std::uintptr_t code_address(Fn* function)
     return dilemma::address_of(dilemma::game::code_pointer(function));
 }
 
+}
+
+TEST_CASE("a call with eax returns the eax the called code left")
+{
+    CHECK(dilemma::register_calls::eax_of_eax_call(code_address(&eax_times_three), 14) == 42);
+}
+
+TEST_CASE("a call with eax, an argument and a float argument the caller pops returns the eax the called code left")
+{
+    using dilemma::register_calls::eax_of_eax_float_call;
+    CHECK(
+        eax_of_eax_float_call(code_address(&eax_plus_first_plus_float_second), {.eax = 40, .first = 0, .second = 2.0f})
+        == 42);
+    CHECK(
+        eax_of_eax_float_call(code_address(&eax_plus_first_plus_float_second), {.eax = 7, .first = 100, .second = 5.0f})
+        == 112);
 }
 
 TEST_CASE("a call with esi returns the eax the called code left")

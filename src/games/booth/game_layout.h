@@ -39,6 +39,7 @@ inline constexpr game::Global<std::uintptr_t> property_node_refer_import{0xC2680
 
 namespace game_work {
 inline constexpr Field<std::int32_t> hi_speed{0x7C};
+inline constexpr Field<std::uint8_t> song_playing{0x80};
 inline constexpr Field<std::int64_t> start_qpc{0xA0};
 }
 

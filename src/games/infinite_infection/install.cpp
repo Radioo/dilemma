@@ -1,7 +1,11 @@
 #include "games/infinite_infection/install.h"
 
+#include "dilemma_version.h"
 #include "features/afp_clips.h"
+#include "features/input_hold.h"
 #include "features/knob_input.h"
+#include "features/pin_digits.h"
+#include "games/infinite_infection/afp_interp.h"
 #include "games/infinite_infection/afp_objects.h"
 #include "games/infinite_infection/audio.h"
 #include "games/infinite_infection/fast_slow.h"
@@ -10,19 +14,26 @@
 #include "games/infinite_infection/game_layout.h"
 #include "games/infinite_infection/gameplay_rate.h"
 #include "games/infinite_infection/hi_speed_limit.h"
+#include "games/infinite_infection/hud_steps.h"
 #include "games/infinite_infection/hud_update.h"
+#include "games/infinite_infection/lobby_jump.h"
 #include "games/infinite_infection/menu_rate.h"
+#include "games/infinite_infection/package_download.h"
 #include "games/infinite_infection/play_offsets.h"
 #include "games/infinite_infection/saved_offsets.h"
 #include "games/infinite_infection/scene_base.h"
 #include "games/infinite_infection/sites.h"
+#include "games/infinite_infection/song_end.h"
 #include "games/infinite_infection/song_ticks.h"
+#include "games/infinite_infection/stage_loading.h"
 #include "games/infinite_infection/state_formulas.h"
 #include "games/infinite_infection/state_frames.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
 #include <windows.h>
+
+#include <format>
 
 namespace dilemma::infinite_infection {
 
@@ -33,9 +44,41 @@ constexpr int frames_per_full_rate_update = 1;
 
 bool g_full_rate = false;
 
+constexpr input_hold::Layout input_hold_sites{
+    .status_read{0xDE88B, {0x0F, 0xB7, 0x4C, 0x24, 0x28}},
+    .song_playing{layout::globals::game_work + layout::game_work::song_playing.offset},
+};
+
+constexpr pin_digits::Layout pin_digit_sites{
+    .digit_entry{0x3DA6C, {0x8B, 0x6E, 0x0C, 0x83, 0xFD}},
+    .digit_entry_done{0x3DBA7, {0x5F, 0x5D, 0x5B, 0xC3, 0xCC}},
+    .all_digits_typed{0x3DBC0, {0x83, 0x78, 0x0C, 0x04, 0x1B}},
+    .all_digits_typed_return = 0x3DBC7,
+};
+
 int frames_per_update()
 {
     return g_full_rate ? frames_per_full_rate_update : frames_per_stock_update;
+}
+
+void install_frame_start_inputs()
+{
+    if (!input_hold::install(input_hold_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, menus read the controller on every update");
+    }
+    if (!pin_digits::install(pin_digit_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, the PIN screen sees a typed digit half a frame early");
+    }
+}
+
+void install_afp_parts(HMODULE libafp)
+{
+    if (!frame_cues::install(libafp)) {
+        game_log::write("fps: unknown libafp build, AFP frame cues can fire twice");
+    }
+    if (!afp_interp::install(libafp)) {
+        game_log::write("fps: unknown libafp build, AFP animations keep 60 fps poses");
+    }
 }
 
 void install_full_rate_parts(HMODULE libafp)
@@ -43,6 +86,7 @@ void install_full_rate_parts(HMODULE libafp)
     if (!state_frames::install() || !state_formulas::install() || !scene_base::install()) {
         game_log::write("fps: unknown build, screen state timers not converted");
     }
+    install_frame_start_inputs();
     if (!song_ticks::install()) {
         game_log::write("fps: unknown build, songs keep 1/60 s ticks");
     }
@@ -52,9 +96,19 @@ void install_full_rate_parts(HMODULE libafp)
     if (!menu_rate::install()) {
         game_log::write("fps: unknown build, network steps, sound fades and button repeats run twice as fast");
     }
-    if (!frame_cues::install(libafp)) {
-        game_log::write("fps: unknown libafp build, AFP frame cues can fire twice");
+    if (!package_download::install()) {
+        game_log::write("fps: unknown build, the boot download screen runs its steps on every update");
     }
+    if (!stage_loading::install()) {
+        game_log::write("fps: unknown build, the song loading screen can end half a frame early");
+    }
+    if (!song_end::install()) {
+        game_log::write("fps: unknown build, the song end dim and fade switch half a frame early");
+    }
+    if (!hud_steps::install()) {
+        game_log::write("fps: unknown build, song screen HUD steps can start half a frame early");
+    }
+    install_afp_parts(libafp);
 }
 
 void install_frame_rate()
@@ -75,6 +129,9 @@ void install_input()
     }
     if (!hi_speed_limit::install()) {
         game_log::write("hi-speed: unknown build, hi-speed stays limited to 6.0");
+    }
+    if (!lobby_jump::install()) {
+        game_log::write("lobbies: unknown build, BT-D does not jump to songs with a lobby");
     }
 }
 
@@ -106,6 +163,7 @@ void install_hud()
 void install(const Config& config)
 {
     game_log::attach(layout::globals::log_body_misc_import);
+    game_log::write(std::format("dilemma {}", version));
     if (config.audio_backend == AudioBackend::asio) {
         audio::install_asio(config.asio_device, config.audio_offset_ms);
     }

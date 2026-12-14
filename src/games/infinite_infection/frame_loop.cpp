@@ -1,6 +1,7 @@
 #include "games/infinite_infection/frame_loop.h"
 
 #include "core/tick_grid.h"
+#include "games/infinite_infection/state_frames.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 #include "hook/qpc_wait.h"
@@ -13,6 +14,7 @@ namespace dilemma::infinite_infection::frame_loop {
 
 namespace {
 
+constexpr CodeSite pass_start{0x1B70, {0xE8, 0xDB, 0x73, 0x0D, 0x00}};
 constexpr CodeSite after_present_interval_set{0x1356, {0x84, 0xDB, 0x74, 0x0C, 0xC7}};
 constexpr CodeSite limiter_wait{0x1EED, {0xE8, 0x8E, 0x71, 0x0C, 0x00}};
 constexpr std::uintptr_t limiter_wait_skip = 0x1EF2;
@@ -23,7 +25,7 @@ constexpr game::Global<std::int64_t> limiter_period{0x190D48};
 constexpr game::Global<std::uint8_t> half_rate{0x5BD34A6};
 constexpr game::Global<std::uint8_t> gameplay{0x51A7999};
 constexpr std::uint32_t present_immediately = 0x80000000;
-constexpr std::array required_sites{after_present_interval_set, limiter_wait, before_present};
+constexpr std::array required_sites{pass_start, after_present_interval_set, limiter_wait, before_present};
 constexpr std::int64_t half_rate_limiter_periods = 2;
 constexpr int updates_per_game_step = 2;
 
@@ -34,6 +36,7 @@ struct State {
 };
 
 std::optional<State> g_state;
+safetyhook::MidHook g_pass_start_hook;
 safetyhook::MidHook g_present_interval_hook;
 safetyhook::InlineHook g_afp_render_hook;
 safetyhook::MidHook g_limiter_hook;
@@ -56,10 +59,16 @@ int __cdecl hooked_afp_do_render(float dt, int mode, int flags)
 {
     game_log::on_game_thread();
     State& state = *g_state;
-    ++state.updates;
     const std::int64_t frequency = state.wait.frequency();
     state.grid.start_tick(QpcWait::now(), game_step_period(dt, frequency) / updates_per_game_step, frequency);
     return g_afp_render_hook.ccall<int>(dt / updates_per_game_step, mode, flags);
+}
+
+void on_pass_start(safetyhook::Context&)
+{
+    State& state = *g_state;
+    ++state.updates;
+    state_frames::start_update(state.updates);
 }
 
 void on_limiter_wait(safetyhook::Context& ctx)
@@ -95,11 +104,12 @@ bool install(HMODULE libafp)
         }
     }
     g_state.emplace();
+    g_pass_start_hook = game::mid_hook_at(pass_start, on_pass_start);
     g_present_interval_hook = game::mid_hook_at(after_present_interval_set, on_present_interval_set);
     g_limiter_hook = game::mid_hook_at(limiter_wait, on_limiter_wait);
     g_before_present_hook = game::mid_hook_at(before_present, on_before_present);
     g_afp_render_hook = game::inline_hook_export(libafp, "afp_do_render", &hooked_afp_do_render);
-    return static_cast<bool>(g_afp_render_hook);
+    return g_afp_render_hook && g_pass_start_hook;
 }
 
 }

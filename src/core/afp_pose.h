@@ -21,6 +21,7 @@ struct Pose {
     std::int32_t depth = 0;
     afp_math::Matrix matrix{};
     std::array<float, 2> anchor{};
+    float anchor_z = 0.0f;
     bool has_matrix3d = false;
     Matrix3d matrix3d{};
     bool has_color = false;

@@ -26,6 +26,7 @@ add_library(dilemma_core STATIC
     src/core/afp_timeline.cpp
     src/core/asio_output.cpp
     src/core/config.cpp
+    src/core/cue_repeats.cpp
     src/core/cut_rects.cpp
     src/core/device_clock.cpp
     src/core/dsound_buffer.cpp
@@ -35,18 +36,26 @@ add_library(dilemma_core STATIC
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
     src/core/relocations.cpp
+    src/core/rtti.cpp
     src/core/song_clock.cpp
     src/core/tick_grid.cpp
     src/features/afp_clips.cpp
+    src/features/afp_frame_passes.cpp
     src/features/fast_slow_indicator.cpp
+    src/features/input_hold.cpp
     src/features/knob_input.cpp
     src/features/machine_handover.cpp
     src/features/near_timing.cpp
     src/features/network_pump.cpp
     src/features/offset_rows.cpp
+    src/features/pin_digits.cpp
     src/features/play_offsets.cpp
     src/features/profile_offsets.cpp
+    src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
+    src/features/switch_holds.cpp
+    src/features/step_holds.cpp
+    src/features/task_attaches.cpp
     src/features/tick_units.cpp
     src/games/booth/afp_interp.cpp
     src/games/booth/afp_objects.cpp
@@ -61,13 +70,21 @@ add_library(dilemma_core STATIC
     src/games/booth/hud_update.cpp
     src/games/booth/install.cpp
     src/games/booth/lobby_jump.cpp
+    src/games/booth/matching_wait.cpp
+    src/games/booth/menu_clock.cpp
     src/games/booth/menu_motion.cpp
     src/games/booth/menu_rate.cpp
+    src/games/booth/music_select_steps.cpp
     src/games/booth/play_offsets.cpp
+    src/games/booth/result_steps.cpp
     src/games/booth/saved_offsets.cpp
+    src/games/booth/scene_base.cpp
+    src/games/booth/screen_done.cpp
     src/games/booth/snd_play.cpp
+    src/games/booth/song_end_steps.cpp
     src/games/booth/song_ticks.cpp
     src/games/booth/state_frames.cpp
+    src/games/infinite_infection/afp_interp.cpp
     src/games/infinite_infection/afp_objects.cpp
     src/games/infinite_infection/audio.cpp
     src/games/infinite_infection/fast_slow.cpp
@@ -75,13 +92,18 @@ add_library(dilemma_core STATIC
     src/games/infinite_infection/frame_loop.cpp
     src/games/infinite_infection/gameplay_rate.cpp
     src/games/infinite_infection/hi_speed_limit.cpp
+    src/games/infinite_infection/hud_steps.cpp
     src/games/infinite_infection/hud_update.cpp
     src/games/infinite_infection/menu_rate.cpp
+    src/games/infinite_infection/package_download.cpp
     src/games/infinite_infection/install.cpp
+    src/games/infinite_infection/lobby_jump.cpp
     src/games/infinite_infection/play_offsets.cpp
     src/games/infinite_infection/saved_offsets.cpp
     src/games/infinite_infection/scene_base.cpp
+    src/games/infinite_infection/song_end.cpp
     src/games/infinite_infection/song_ticks.cpp
+    src/games/infinite_infection/stage_loading.cpp
     src/games/infinite_infection/state_formulas.cpp
     src/games/infinite_infection/state_frames.cpp
     src/games/infinite_infection/result_rows.cpp
@@ -120,8 +142,11 @@ add_custom_target(dilemma_ini ALL DEPENDS "${CMAKE_BINARY_DIR}/dilemma.ini")
 enable_testing()
 add_executable(dilemma_tests
     tests/afp_math_test.cpp
+    tests/afp_pose_test.cpp
+    tests/afp_frame_passes_test.cpp
     tests/boundary_test.cpp
     tests/config_test.cpp
+    tests/cue_repeats_test.cpp
     tests/cut_rects_test.cpp
     tests/device_clock_test.cpp
     tests/dsound_emu_test.cpp
@@ -129,11 +154,16 @@ add_executable(dilemma_tests
     tests/knob_filter_test.cpp
     tests/lobby_songs_test.cpp
     tests/machine_handover_test.cpp
+    tests/switch_holds_test.cpp
+    tests/step_holds_test.cpp
+    tests/task_attaches_test.cpp
+    tests/rtti_test.cpp
     tests/menu_ticks_test.cpp
     tests/near_timing_test.cpp
     tests/play_offsets_test.cpp
     tests/register_calls_test.cpp
     tests/relocations_test.cpp
+    tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
     tests/tick_grid_test.cpp
 )

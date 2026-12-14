@@ -1,5 +1,7 @@
 #include "games/booth/gameplay_rate.h"
 #include "core/units.h"
+#include "features/machine_handover.h"
+#include "games/booth/frame_loop.h"
 
 #include "hook/game_module.h"
 
@@ -59,9 +61,9 @@ constexpr CodeSite debug_countdown_start{0x55EAC, {0x89, 0x15, 0xAC, 0x0B, 0x43}
 constexpr CodeSite scene_first_frames{0x57314, {0x88, 0x51, 0x18, 0x8B, 0x50}};
 constexpr Field<std::int32_t> scene_frames{0x168};
 constexpr std::int32_t scene_first_frame_updates = 3;
-constexpr CodeSite chart_end_frames{0x5785B, {0x0F, 0x86, 0x3A, 0x02, 0x00}};
-constexpr Field<std::int32_t> chart_end_updates{0x16C};
-constexpr std::int32_t chart_end_wait_updates = 3;
+constexpr CodeSite song_end_switch{0x57817, {0x83, 0xF8, 0x05, 0x0F, 0x87}};
+constexpr std::uintptr_t song_end_switch_default = 0x57A9B;
+constexpr std::uint32_t song_end_last_timed_case = 1;
 constexpr Field<std::int32_t> lane_shift_half_pixels{0x100};
 constexpr CodeSite lane_shift_before_draw{0x58B33, {0x8B, 0xC5, 0xE8, 0xD6, 0x03}};
 constexpr CodeSite lane_shift_draw_load{0x58B3A, {0xDB, 0x85, 0x00, 0x01, 0x00}};
@@ -77,9 +79,6 @@ constexpr game::Global<std::int32_t> debug_result_countdown{0x105D38};
 }
 constexpr std::int32_t debug_screen_countdown_stock = 1800;
 constexpr std::int32_t debug_result_countdown_stock = 60;
-
-constexpr std::uint32_t zero_flag = 0x40;
-constexpr std::uint32_t carry_flag = 0x01;
 
 constexpr std::array hud_frame_operands{
     game::ConstantOperand{{0xC707, {0x35, 0x38, 0xFB, 0x0D, 0x10}}, &hud_fade_in_updates},
@@ -97,7 +96,7 @@ constexpr std::int32_t wave_head_step_half_units = 5;
 safetyhook::MidHook g_laser_wave_hook;
 safetyhook::MidHook g_debug_countdown_hook;
 safetyhook::MidHook g_scene_first_frames_hook;
-safetyhook::MidHook g_chart_end_frames_hook;
+safetyhook::MidHook g_song_end_switch_hook;
 safetyhook::MidHook g_monitor_hold_hook;
 safetyhook::MidHook g_scroll_number_ratio_period_hook;
 safetyhook::MidHook g_scroll_number_period_hook;
@@ -123,10 +122,11 @@ void on_scene_first_frames(safetyhook::Context& ctx)
     ctx.edx = (ctx.edx & ~units::low_byte_mask) | (first_frames ? 1U : 0U);
 }
 
-void on_chart_end_frames(safetyhook::Context& ctx)
+void on_song_end_switch(safetyhook::Context& ctx)
 {
-    const bool waiting = chart_end_updates.get(ctx.ebp) <= chart_end_wait_updates;
-    ctx.eflags = (ctx.eflags & ~(zero_flag | carry_flag)) | (waiting ? zero_flag : 0u);
+    if (ctx.eax <= song_end_last_timed_case && !machine_handover::frame_start(frame_loop::updates())) {
+        ctx.eip = game::address(song_end_switch_default);
+    }
 }
 
 void on_monitor_hold_store(safetyhook::Context& ctx)
@@ -223,7 +223,7 @@ void install()
     install_laser_wave_head();
     g_debug_countdown_hook = game::mid_hook_at(debug_countdown_start, on_debug_countdown_start);
     g_scene_first_frames_hook = game::mid_hook_at(scene_first_frames, on_scene_first_frames);
-    g_chart_end_frames_hook = game::mid_hook_at(chart_end_frames, on_chart_end_frames);
+    g_song_end_switch_hook = game::mid_hook_at(song_end_switch, on_song_end_switch);
     g_monitor_hold_hook = game::mid_hook_at(monitor_hold_store, on_monitor_hold_store);
     g_scroll_number_ratio_period_hook = game::mid_hook_at(scroll_number_ratio_period, on_scroll_number_ratio_period);
     g_scroll_number_period_hook = game::mid_hook_at(scroll_number_default_period, on_scroll_number_default_period);

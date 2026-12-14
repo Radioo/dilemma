@@ -40,6 +40,7 @@ Pose lerp(const Pose& from, const Pose& to, float t)
     Pose out = to;
     out.matrix = linear_lerp(from.matrix, to.matrix, t);
     out.anchor = linear_lerp(from.anchor, to.anchor, t);
+    out.anchor_z = mix(from.anchor_z, to.anchor_z, t);
     if (to.has_matrix3d) {
         out.matrix3d = linear_lerp(from.matrix3d, to.matrix3d, t);
     }
