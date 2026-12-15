@@ -16,18 +16,23 @@
 #include "games/infinite_infection/hi_speed_limit.h"
 #include "games/infinite_infection/hud_steps.h"
 #include "games/infinite_infection/hud_update.h"
+#include "games/infinite_infection/lane_wobble.h"
 #include "games/infinite_infection/lobby_jump.h"
+#include "games/infinite_infection/menu_glides.h"
 #include "games/infinite_infection/menu_rate.h"
+#include "games/infinite_infection/once_per_frame.h"
 #include "games/infinite_infection/package_download.h"
 #include "games/infinite_infection/play_offsets.h"
 #include "games/infinite_infection/saved_offsets.h"
 #include "games/infinite_infection/scene_base.h"
 #include "games/infinite_infection/sites.h"
 #include "games/infinite_infection/song_end.h"
+#include "games/infinite_infection/song_frame_starts.h"
 #include "games/infinite_infection/song_ticks.h"
 #include "games/infinite_infection/stage_loading.h"
 #include "games/infinite_infection/state_formulas.h"
 #include "games/infinite_infection/state_frames.h"
+#include "games/infinite_infection/status_reads.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -47,6 +52,7 @@ bool g_full_rate = false;
 constexpr input_hold::Layout input_hold_sites{
     .status_read{0xDE88B, {0x0F, 0xB7, 0x4C, 0x24, 0x28}},
     .song_playing{layout::globals::game_work + layout::game_work::song_playing.offset},
+    .scene{layout::globals::scene},
 };
 
 constexpr pin_digits::Layout pin_digit_sites{
@@ -81,23 +87,16 @@ void install_afp_parts(HMODULE libafp)
     }
 }
 
-void install_full_rate_parts(HMODULE libafp)
+void install_song_screen_parts()
 {
-    if (!state_frames::install() || !state_formulas::install() || !scene_base::install()) {
-        game_log::write("fps: unknown build, screen state timers not converted");
-    }
-    install_frame_start_inputs();
     if (!song_ticks::install()) {
         game_log::write("fps: unknown build, songs keep 1/60 s ticks");
     }
     if (!gameplay_rate::install()) {
         game_log::write("fps: unknown build, song screen timers not converted");
     }
-    if (!menu_rate::install()) {
-        game_log::write("fps: unknown build, network steps, sound fades and button repeats run twice as fast");
-    }
-    if (!package_download::install()) {
-        game_log::write("fps: unknown build, the boot download screen runs its steps on every update");
+    if (!lane_wobble::install()) {
+        game_log::write("fps: unknown build, the lane tilt wobble can start half a frame early");
     }
     if (!stage_loading::install()) {
         game_log::write("fps: unknown build, the song loading screen can end half a frame early");
@@ -105,9 +104,41 @@ void install_full_rate_parts(HMODULE libafp)
     if (!song_end::install()) {
         game_log::write("fps: unknown build, the song end dim and fade switch half a frame early");
     }
+    if (!song_frame_starts::install()) {
+        game_log::write("fps: unknown build, the song can end half a frame early");
+    }
     if (!hud_steps::install()) {
         game_log::write("fps: unknown build, song screen HUD steps can start half a frame early");
     }
+}
+
+void install_menu_parts()
+{
+    if (!menu_rate::install()) {
+        game_log::write("fps: unknown build, network steps, sound fades and button repeats run twice as fast");
+    }
+    if (!menu_glides::install()) {
+        game_log::write("fps: unknown build, menu lists glide twice as fast");
+    }
+    if (!once_per_frame::install()) {
+        game_log::write("fps: unknown build, menu timers outside the screen states run twice as fast");
+    }
+    if (!status_reads::install()) {
+        game_log::write("fps: unknown build, screens can see a credit or a network change half a frame early");
+    }
+    if (!package_download::install()) {
+        game_log::write("fps: unknown build, the boot download screen runs its steps on every update");
+    }
+}
+
+void install_full_rate_parts(HMODULE libafp)
+{
+    if (!state_frames::install() || !state_formulas::install() || !scene_base::install()) {
+        game_log::write("fps: unknown build, screen state timers not converted");
+    }
+    install_frame_start_inputs();
+    install_song_screen_parts();
+    install_menu_parts();
     install_afp_parts(libafp);
 }
 

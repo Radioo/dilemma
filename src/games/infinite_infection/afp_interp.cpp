@@ -148,6 +148,7 @@ int __cdecl hooked_advance(std::uintptr_t layer, std::uintptr_t unused, float dt
     const ClipFrames frames_before = clip_frames(layer);
     const register_calls::EaxFloatCall pass_call{.eax = layer, .first = unused, .second = pass.dt};
     const int result = register_calls::eax_of_eax_float_call(original, pass_call);
+    g_frame_passes.advanced(layer, layer::accumulator.get(layer));
     mark_jumped_clips(tracks, frames_before, layer);
     tracks.end_advance(afp_timeline::frame_steps(timing(layer), pass.dt, pass.accumulator), samples(layer));
     return result;

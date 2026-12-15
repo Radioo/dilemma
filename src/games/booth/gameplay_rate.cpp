@@ -30,7 +30,6 @@ constexpr double hud_fade_in_updates = 20.0;
 constexpr double hud_fade_out_step = 0.03125;
 
 constexpr std::array hud_frame_constants{
-    game::CodePatch{{0x7FA01, {0x01, 0x00, 0x00, 0x00, 0x89}}, {0x02, 0x00, 0x00, 0x00, 0x89}},
     game::CodePatch{{0xCB99, {0x1E, 0x00, 0x00, 0x00, 0xEB}}, {0x3C, 0x00, 0x00, 0x00, 0xEB}},
     game::CodePatch{{0xCBAB, {0x3C, 0x00, 0x00, 0x00, 0x89}}, {0x78, 0x00, 0x00, 0x00, 0x89}},
     game::CodePatch{{0xC783, {0xA4, 0x01, 0x00, 0x00, 0x0F}}, {0x48, 0x03, 0x00, 0x00, 0x0F}},
@@ -41,21 +40,19 @@ constexpr std::array hud_frame_constants{
     game::CodePatch{{0x563FA, {0x10, 0x0E, 0x00, 0x00, 0xF7}}, {0x20, 0x1C, 0x00, 0x00, 0xF7}},
     game::CodePatch{{0x56402, {0x83, 0xC2, 0x1E, 0x89, 0x15}}, {0x83, 0xC2, 0x3C, 0x89, 0x15}},
     game::CodePatch{{0x563CA, {0x3C, 0x00, 0x00, 0x00, 0x5B}}, {0x78, 0x00, 0x00, 0x00, 0x5B}},
-    game::CodePatch{{0x69F44, {0x3C, 0x00, 0x00, 0x00, 0x48}}, {0x78, 0x00, 0x00, 0x00, 0x48}},
-    game::CodePatch{{0x69FFB, {0x87, 0x00, 0x00, 0x00, 0xB0}}, {0x0E, 0x01, 0x00, 0x00, 0xB0}},
-    game::CodePatch{{0x6A547, {0x87, 0x00, 0x00, 0x00, 0x5F}}, {0x0E, 0x01, 0x00, 0x00, 0x5F}},
     game::CodePatch{{0x74B7B, {0x1E, 0x00, 0x00, 0x00, 0x89}}, {0x3C, 0x00, 0x00, 0x00, 0x89}},
     game::CodePatch{{0x8FC3, {0x78, 0x00, 0x00, 0x00, 0x8B}}, {0xF0, 0x00, 0x00, 0x00, 0x8B}},
     game::CodePatch{{0x589AE, {0x83, 0xF8, 0x1F, 0x89, 0x06}}, {0x83, 0xF8, 0x3E, 0x89, 0x06}},
     game::CodePatch{{0xBD7E, {0x12, 0x00, 0x00, 0x00, 0xEB}}, {0x24, 0x00, 0x00, 0x00, 0xEB}},
 };
 
-constexpr CodeSite scroll_number_ratio_period{0x7F9F1, {0x89, 0x46, 0x10, 0x59, 0xC3}};
-constexpr CodeSite scroll_number_default_period{0x7F8BC, {0xC7, 0x40, 0x14, 0x00, 0x00}};
-constexpr Field<std::int32_t> scroll_number_period{0x10};
-constexpr std::int32_t scroll_number_default_updates = 2;
+constexpr CodeSite scroll_number_tick{0x7F920, {0x80, 0x78, 0x18, 0x00, 0x74}};
+constexpr std::uintptr_t scroll_number_ticked = 0x7F984;
 constexpr CodeSite lamp_ramp_frames{0x82576, {0xB9, 0x3C, 0x00, 0x00, 0x00}};
 constexpr CodeSite lamp_blink_frames{0x825F0, {0xB9, 0x78, 0x00, 0x00, 0x00}};
+
+constexpr Field<std::int32_t> lamp_frames{0x70};
+constexpr CodeSite linked_finish_wait_step{0x5C02D, {0x4B, 0x5E, 0x89, 0x1D, 0x0C}};
 
 constexpr CodeSite debug_countdown_start{0x55EAC, {0x89, 0x15, 0xAC, 0x0B, 0x43}};
 constexpr CodeSite scene_first_frames{0x57314, {0x88, 0x51, 0x18, 0x8B, 0x50}};
@@ -98,10 +95,10 @@ safetyhook::MidHook g_debug_countdown_hook;
 safetyhook::MidHook g_scene_first_frames_hook;
 safetyhook::MidHook g_song_end_switch_hook;
 safetyhook::MidHook g_monitor_hold_hook;
-safetyhook::MidHook g_scroll_number_ratio_period_hook;
-safetyhook::MidHook g_scroll_number_period_hook;
+safetyhook::MidHook g_scroll_number_tick_hook;
 safetyhook::MidHook g_lamp_ramp_hook;
 safetyhook::MidHook g_lamp_blink_hook;
+safetyhook::MidHook g_linked_finish_wait_hook;
 safetyhook::MidHook g_lane_shift_draw_hook;
 safetyhook::MidHook g_lane_shift_hud_hook;
 float g_lane_shift_pixels = 0.0f;
@@ -134,19 +131,28 @@ void on_monitor_hold_store(safetyhook::Context& ctx)
     ctx.edi = doubled(ctx.edi);
 }
 
-void on_scroll_number_ratio_period(safetyhook::Context& ctx)
+void on_scroll_number_tick(safetyhook::Context& ctx)
 {
-    ctx.eax = doubled(ctx.eax);
-}
-
-void on_scroll_number_default_period(safetyhook::Context& ctx)
-{
-    scroll_number_period.set(ctx.eax, scroll_number_default_updates);
+    if (!machine_handover::frame_start(frame_loop::updates())) {
+        ctx.eip = game::address(scroll_number_ticked);
+    }
 }
 
 void on_lamp_frames(safetyhook::Context& ctx)
 {
-    ctx.eax = static_cast<std::uint32_t>(static_cast<std::int32_t>(ctx.eax) >> 1);
+    if (machine_handover::frame_start(frame_loop::updates())) {
+        return;
+    }
+    const std::int32_t frames = static_cast<std::int32_t>(ctx.eax) - 1;
+    lamp_frames.set(ctx.esi, frames);
+    ctx.eax = static_cast<std::uint32_t>(std::max(frames, 0));
+}
+
+void on_linked_finish_wait_step(safetyhook::Context& ctx)
+{
+    if (!machine_handover::frame_start(frame_loop::updates())) {
+        ++ctx.ebx;
+    }
 }
 
 void on_lane_shift_before_draw(safetyhook::Context& ctx)
@@ -225,10 +231,10 @@ void install()
     g_scene_first_frames_hook = game::mid_hook_at(scene_first_frames, on_scene_first_frames);
     g_song_end_switch_hook = game::mid_hook_at(song_end_switch, on_song_end_switch);
     g_monitor_hold_hook = game::mid_hook_at(monitor_hold_store, on_monitor_hold_store);
-    g_scroll_number_ratio_period_hook = game::mid_hook_at(scroll_number_ratio_period, on_scroll_number_ratio_period);
-    g_scroll_number_period_hook = game::mid_hook_at(scroll_number_default_period, on_scroll_number_default_period);
+    g_scroll_number_tick_hook = game::mid_hook_at(scroll_number_tick, on_scroll_number_tick);
     g_lamp_ramp_hook = game::mid_hook_at(lamp_ramp_frames, on_lamp_frames);
     g_lamp_blink_hook = game::mid_hook_at(lamp_blink_frames, on_lamp_frames);
+    g_linked_finish_wait_hook = game::mid_hook_at(linked_finish_wait_step, on_linked_finish_wait_step);
     install_lane_shift();
     double_starting_countdown(globals::debug_screen_countdown, debug_screen_countdown_stock);
     double_starting_countdown(globals::debug_result_countdown, debug_result_countdown_stock);

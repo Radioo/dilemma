@@ -28,6 +28,7 @@ inline constexpr game::Global<std::uint32_t> draw_sprite_count{0x54C02B4};
 inline constexpr game::Global<std::uint32_t> mc_ref_count{0x55012F8};
 inline constexpr game::Global<std::uintptr_t> sound_device{0x552D264};
 inline constexpr game::Global<std::uintptr_t> card_unit_device{0x331206C};
+inline constexpr game::Global<std::int32_t> scene{0xF1D24};
 inline constexpr std::uintptr_t game_work = 0x552F1C8;
 inline constexpr std::uintptr_t glyph_list = 0x54B70F8;
 inline constexpr std::uintptr_t direct_sound_create8_import = 0xC2008;

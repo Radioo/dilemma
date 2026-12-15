@@ -17,6 +17,7 @@ inline constexpr game::Global<std::int32_t> song_position_ms{0x189268};
 inline constexpr game::Global<std::int32_t> result_chain_count{0x171730};
 inline constexpr game::Global<std::int32_t> result_near_count{0x171738};
 inline constexpr game::Global<std::uintptr_t> sound_system{0x63962F0};
+inline constexpr game::Global<std::int32_t> scene{0x16EE9C};
 inline constexpr std::uintptr_t game_work = 0x63C3F08;
 inline constexpr std::uintptr_t direct_sound_create8_import = 0x12F008;
 inline constexpr std::uintptr_t log_body_misc_import = 0x12F714;

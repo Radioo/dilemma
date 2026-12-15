@@ -1,0 +1,27 @@
+#include "games/infinite_infection/status_reads.h"
+
+#include "features/status_reads.h"
+#include "games/infinite_infection/frame_loop.h"
+
+namespace dilemma::infinite_infection::status_reads {
+
+namespace {
+
+constexpr dilemma::status_reads::Layout layout{
+    .card_service_open{{0x1B2A0, {0xA0, 0x82, 0x81, 0x18, 0x10}}, 0x1B2A5, {0x188182}},
+    .play_service_open{{0x1B2B0, {0xA0, 0x81, 0x81, 0x18, 0x10}}, 0x1B2B5, {0x188181}},
+    .paseli_usable_result{0xA9E60, {0xF7, 0xD8, 0x1B, 0xC0, 0x40}},
+    .after_paseli_usable_result = 0xA9E65,
+    .credit_confirm{{0x6D9C5, {0xFF, 0x15, 0xDC, 0xF3, 0x12}}, {0x12F3DC}},
+    .credit_status{{0x563D, {0xFF, 0x15, 0xD0, 0xF3, 0x12}}, {0x12F3D0}},
+    .network_status{{0x55190, {0xFF, 0x15, 0x88, 0xF4, 0x12}}, {0x12F488}},
+};
+
+}
+
+bool install()
+{
+    return dilemma::status_reads::install(layout, frame_loop::updates);
+}
+
+}

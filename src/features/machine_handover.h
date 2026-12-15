@@ -29,10 +29,22 @@ struct RunOutcome {
     bool own_switch;
 };
 
-inline constexpr Fields state_func{
-    .pending{0x10}, .sub_state_pending{0x1C}, .current{0x4}, .previous{0x8}, .state_runs{0x20}, .sub_state_runs{0x24}};
-inline constexpr Fields member_state_func{
-    .pending{0x20}, .sub_state_pending{0x30}, .current{0x8}, .previous{0x10}, .state_runs{0x34}, .sub_state_runs{0x38}};
+inline constexpr Fields state_func{.pending{0x10},
+    .sub_state_pending{0x1C},
+    .current{0x4},
+    .previous{0x8},
+    .state_runs{0x20},
+    .sub_state_runs{0x24},
+    .owner{0x0},
+    .enabled{0x1D}};
+inline constexpr Fields member_state_func{.pending{0x20},
+    .sub_state_pending{0x30},
+    .current{0x8},
+    .previous{0x10},
+    .state_runs{0x34},
+    .sub_state_runs{0x38},
+    .owner{0x0},
+    .enabled{0x31}};
 inline constexpr std::uint64_t updates_after_handover = 2;
 
 [[nodiscard]] bool frame_start(std::uint64_t update);
@@ -44,6 +56,8 @@ inline constexpr std::uint64_t updates_after_handover = 2;
 [[nodiscard]] RunCounts run_counts(const Fields& fields, std::uintptr_t machine);
 void count_run_as_frame(const Fields& fields, std::uintptr_t machine, RunCounts before);
 void count_held_run(const Fields& fields, std::uintptr_t machine);
+void count_skipped_run(const Fields& fields, std::uintptr_t machine);
+[[nodiscard]] bool handover_pending(const Fields& fields, std::uintptr_t machine);
 
 void note_request(std::uintptr_t machine, std::uint64_t update);
 

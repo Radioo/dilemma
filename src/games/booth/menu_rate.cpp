@@ -7,18 +7,14 @@
 #include "features/knob_input.h"
 #include "features/machine_handover.h"
 #include "features/network_pump.h"
-#include "features/switch_holds.h"
 #include "games/booth/frame_loop.h"
 #include "games/booth/game_layout.h"
-#include "games/booth/state_frames.h"
-#include "hook/game_log.h"
 #include "hook/game_module.h"
 
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <unordered_map>
 
 namespace dilemma::booth::menu_rate {
 
@@ -26,13 +22,12 @@ namespace {
 
 constexpr auto tick_steps = static_cast<std::uint32_t>(frame_branch::updates_per_frame);
 
-constexpr CodeSite state_func{0x19380, {0x8B, 0x46, 0x10, 0x33, 0xD2}};
-constexpr CodeSite member_state_func{0x323D0, {0x33, 0xC9, 0x39, 0x4E, 0x20}};
-constexpr CodeSite state_func_set_state{0x18E00, {0x89, 0x48, 0x10, 0xC7, 0x40}};
-constexpr CodeSite member_state_func_set_state{0x27B40, {0x8B, 0x4C, 0x24, 0x04, 0x8B}};
 constexpr CodeSite warning_scene_update{0x34C80, {0x51, 0x57, 0x8B, 0xF9, 0x8B}};
 constexpr CodeSite preview_countdown{0x4B330, {0x83, 0xEC, 0x0C, 0x53, 0x8B}};
 constexpr CodeSite matching_wait_update{0x5C670, {0x55, 0x8B, 0xEC, 0x83, 0xE4}};
+constexpr CodeSite matching_update_call{0x1C36, {0xE8, 0x25, 0x8D, 0x06, 0x00}};
+constexpr std::uintptr_t after_matching_update_call = 0x1C3B;
+constexpr CodeSite key_hold_ageing{0x7C600, {0xB8, 0x14, 0x30, 0x43, 0x15}};
 constexpr CodeSite card_unit_poll_body{0x816B9, {0x8D, 0x46, 0x12, 0x50, 0x0F}};
 constexpr std::uintptr_t card_unit_poll_done = 0x81AFE;
 constexpr CodeSite credit_process_update{0x5440, {0x53, 0x56, 0xE8, 0xD9, 0xF0}};
@@ -65,7 +60,7 @@ constexpr std::array sort_arc_halved_steps{
     game::CodePatch{{0x43FA7, {0xB9, 0x05, 0x00, 0x00, 0x00}}, {0xB9, 0x0A, 0x00, 0x00, 0x00}},
     game::CodePatch{{0x43FCC, {0x83, 0xF8, 0x05, 0x0F, 0x82}}, {0x83, 0xF8, 0x0A, 0x0F, 0x82}},
     game::CodePatch{{0x44016, {0x83, 0xF8, 0x05, 0x0F, 0x82}}, {0x83, 0xF8, 0x0A, 0x0F, 0x82}},
-    game::CodePatch{{0x44081, {0x83, 0x7F, 0x38, 0x08, 0x76}}, {0x83, 0x7F, 0x38, 0x10, 0x76}},
+    game::CodePatch{{0x44081, {0x83, 0x7F, 0x38, 0x08, 0x76}}, {0x83, 0x7F, 0x38, 0x11, 0x76}},
     game::CodePatch{{0x441F0, {0x83, 0xC0, 0x0C, 0x50, 0x8B}}, {0x83, 0xC0, 0x06, 0x50, 0x8B}},
     game::CodePatch{{0x442B5, {0x83, 0xC0, 0x0C, 0x50, 0x8B}}, {0x83, 0xC0, 0x06, 0x50, 0x8B}},
     game::CodePatch{{0x442E4, {0x83, 0xC0, 0x0C, 0x50, 0x8B}}, {0x83, 0xC0, 0x06, 0x50, 0x8B}},
@@ -91,12 +86,6 @@ constexpr std::array doubled_constant_operands{
     game::ConstantOperand{{0x4400B, {0x35, 0xA8, 0xFA, 0x0D, 0x10}}, &sort_fade_updates},
     game::ConstantOperand{{0x44FFC, {0x0D, 0x70, 0xFB, 0x0D, 0x10}}, &sort_blink_step},
 };
-
-constexpr CodeSite sort_pad_update{0x45230, {0x56, 0x6A, 0x00, 0x8B, 0xF1}};
-constexpr game::Function<int(__cdecl*)(int)> knob_ticks{0x15610};
-constexpr int sort_units_per_tick = 16;
-constexpr std::int32_t sort_snap_units = 4;
-const double sort_glide_per_update = 1.0 - std::sqrt(0.75);
 
 constexpr CodeSite sort_intro_length_store{0x439C3, {0xA3, 0xA8, 0x66, 0x0F, 0x10}};
 constexpr CodeSite sort_outro_length_store{0x43A04, {0x89, 0x3D, 0xAC, 0x66, 0x0F}};
@@ -126,7 +115,7 @@ constexpr std::int32_t stepping_back = 6;
 }
 
 constexpr std::int32_t hardest_difficulty = 2;
-constexpr int flick_quarters_per_update = 5;
+constexpr int flick_quarters_per_frame = 10;
 constexpr std::int32_t steady_turn_quarters = 30;
 constexpr std::int32_t fast_turn_quarters = 100;
 constexpr std::int32_t updates_per_stock_frame = 2;
@@ -143,12 +132,6 @@ namespace warning_state {
 constexpr Field<std::int32_t> id{0x00};
 }
 
-namespace cPadVolSort {
-constexpr Field<std::int32_t> delta{0x20};
-constexpr Field<std::int32_t> last_delta{0x2C};
-constexpr Field<std::int32_t> remainder{0x30};
-}
-
 namespace CAppealCardSelectScene {
 constexpr Field<std::int32_t> target{0x31FC};
 constexpr Field<float> scroll{0x3200};
@@ -157,17 +140,13 @@ constexpr Field<float> scroll{0x3200};
 namespace globals {
 constexpr game::Global<double> scroll_keep_weight{0xDFDC8};
 constexpr game::Global<double> scroll_snap_distance{0xDFE08};
-constexpr game::Global<std::int32_t> matching_wait_phase{0x5430BC0};
-constexpr game::Global<std::int32_t> matching_wait_step{0x5430BC4};
 }
 
-safetyhook::InlineHook g_state_func_hook;
-safetyhook::InlineHook g_member_state_func_hook;
-safetyhook::MidHook g_state_func_set_state_hook;
-safetyhook::MidHook g_member_state_func_set_state_hook;
 safetyhook::InlineHook g_preview_countdown_hook;
 safetyhook::InlineHook g_matching_wait_update_hook;
-std::uint64_t g_matching_wait_due = 0;
+char g_matching_wait_result = 0;
+safetyhook::MidHook g_matching_update_hook;
+safetyhook::InlineHook g_key_hold_ageing_hook;
 safetyhook::MidHook g_card_unit_poll_hook;
 safetyhook::InlineHook g_credit_process_update_hook;
 safetyhook::InlineHook g_warning_scene_update_hook;
@@ -176,8 +155,6 @@ std::uint64_t g_warning_state_due = 0;
 safetyhook::MidHook g_appeal_card_scroll_hook;
 safetyhook::MidHook g_animation_wait_hook;
 safetyhook::MidHook g_sort_intro_length_hook;
-safetyhook::InlineHook g_sort_pad_hook;
-std::unordered_map<std::uintptr_t, double> g_sort_pad_carry;
 safetyhook::MidHook g_sort_outro_length_hook;
 safetyhook::MidHook g_wheel_knob_delta_hook;
 safetyhook::MidHook g_wheel_knob_rest_hook;
@@ -187,58 +164,7 @@ safetyhook::MidHook g_wheel_selecting_hook;
 safetyhook::MidHook g_wheel_decision_hook;
 int g_wheel_steps = 0;
 bool g_wheel_decision_due = false;
-constexpr std::uint64_t updates_after_handover = machine_handover::updates_after_handover;
 safetyhook::MidHook g_tower_led_step_hook;
-
-void on_set_state(safetyhook::Context& ctx)
-{
-    machine_handover::note_request(ctx.eax, frame_loop::updates());
-}
-
-switch_holds::SwitchHolds g_switch_holds;
-
-int run_holding_own_switches(const machine_handover::Fields& fields, std::uintptr_t machine, std::uintptr_t function)
-{
-    const std::uint64_t update = frame_loop::updates();
-    g_switch_holds.before_run(machine);
-    const std::uintptr_t state_before = fields.current.get(machine);
-    const machine_handover::RunOutcome outcome = machine_handover::run_with_outcome(fields, machine, function, update);
-    if (outcome.own_switch) {
-        g_switch_holds.after_own_switch(fields, machine, state_before, update);
-    }
-    return outcome.result;
-}
-
-int __cdecl run_state_func(std::uintptr_t machine)
-{
-    return run_holding_own_switches(machine_handover::state_func, machine, g_state_func_hook.trampoline().address());
-}
-
-__declspec(naked) void state_func_thunk()
-{
-    __asm {
-        push esi
-        call run_state_func
-        add esp, 4
-        ret
-    }
-}
-
-int __cdecl run_member_state_func(std::uintptr_t machine)
-{
-    return run_holding_own_switches(
-        machine_handover::member_state_func, machine, g_member_state_func_hook.trampoline().address());
-}
-
-__declspec(naked) void member_state_func_thunk()
-{
-    __asm {
-        push esi
-        call run_member_state_func
-        add esp, 4
-        ret
-    }
-}
 
 std::int32_t warning_state_id(std::uintptr_t scene)
 {
@@ -255,17 +181,24 @@ void __stdcall hooked_preview_countdown(std::uintptr_t scene)
 
 char __cdecl hooked_matching_wait_update()
 {
-    const std::uint64_t update = frame_loop::updates();
-    if (update < g_matching_wait_due) {
-        return 0;
+    if (machine_handover::frame_start(frame_loop::updates())) {
+        g_matching_wait_result = g_matching_wait_update_hook.ccall<char>();
     }
-    const std::int32_t phase = globals::matching_wait_phase.get();
-    const std::int32_t step = globals::matching_wait_step.get();
-    const char result = g_matching_wait_update_hook.ccall<char>();
-    if (globals::matching_wait_phase.get() != phase || globals::matching_wait_step.get() != step) {
-        g_matching_wait_due = machine_handover::handover_update(update);
+    return g_matching_wait_result;
+}
+
+void on_matching_update_call(safetyhook::Context& ctx)
+{
+    if (!machine_handover::frame_start(frame_loop::updates())) {
+        ctx.eip = game::address(after_matching_update_call);
     }
-    return result;
+}
+
+void __cdecl hooked_key_hold_ageing()
+{
+    if (machine_handover::frame_start(frame_loop::updates())) {
+        g_key_hold_ageing_hook.ccall<void>();
+    }
 }
 
 void refresh_keypad_presses(std::uintptr_t device)
@@ -299,7 +232,7 @@ int __fastcall hooked_warning_scene_update(std::uintptr_t scene, void*, int a, i
     const std::int32_t id = warning_state_id(scene);
     const int result = g_warning_scene_update_hook.thiscall<int>(scene, a, b);
     if (CWarningScene::state.get(scene) != state || warning_state_id(scene) != id) {
-        g_warning_state_due = frame_loop::updates() + updates_after_handover;
+        g_warning_state_due = machine_handover::next_frame_start_after(frame_loop::updates());
     }
     return result;
 }
@@ -353,7 +286,7 @@ void on_wheel_knob_delta(safetyhook::Context& ctx)
 
 std::int32_t wheel_step_frames(int quarter, std::int32_t knob_motion)
 {
-    if (std::abs(quarter) >= flick_quarters_per_update) {
+    if (std::abs(quarter) >= flick_quarters_per_frame) {
         return flick_step_frames;
     }
     const std::int32_t motion = std::abs(knob_motion);
@@ -399,25 +332,6 @@ void on_wheel_knob_rest(safetyhook::Context& ctx)
     }
 }
 
-void __fastcall hooked_sort_pad_update(std::uintptr_t pad, void*)
-{
-    const std::int32_t remainder = cPadVolSort::remainder.get(pad) + knob_ticks.get()(0) * sort_units_per_tick;
-    double& carry = g_sort_pad_carry[pad];
-    std::int32_t delta = remainder;
-    if (remainder <= -sort_snap_units || remainder >= sort_snap_units) {
-        const double exact = remainder * sort_glide_per_update + carry;
-        delta = static_cast<std::int32_t>(exact);
-        carry = exact - delta;
-    } else {
-        carry = 0.0;
-    }
-    cPadVolSort::delta.set(pad, delta);
-    cPadVolSort::remainder.set(pad, remainder - delta);
-    if (delta != 0) {
-        cPadVolSort::last_delta.set(pad, delta);
-    }
-}
-
 void on_sort_intro_length_store(safetyhook::Context& ctx)
 {
     ctx.eax *= 2;
@@ -434,7 +348,6 @@ void install_music_select_doubled_frames()
     game::patch_all(sort_arc_halved_steps);
     game::patch_all(doubled_constant_operands);
     g_preview_countdown_hook = game::inline_hook_at(preview_countdown, &hooked_preview_countdown);
-    g_sort_pad_hook = game::inline_hook_at(sort_pad_update, &hooked_sort_pad_update);
     g_sort_intro_length_hook = game::mid_hook_at(sort_intro_length_store, on_sort_intro_length_store);
     g_sort_outro_length_hook = game::mid_hook_at(sort_outro_length_store, on_sort_outro_length_store);
     g_animation_wait_hook = game::mid_hook_at(music_select_animation_wait, on_music_select_animation_wait);
@@ -446,26 +359,15 @@ void install_music_select_doubled_frames()
 
 }
 
-void start_update(std::uint64_t update)
-{
-    g_switch_holds.start_update(update);
-}
-
 void install()
 {
-    if (state_frames::install()) {
-        g_state_func_set_state_hook = game::mid_hook_at(state_func_set_state, on_set_state);
-        g_member_state_func_set_state_hook = game::mid_hook_at(member_state_func_set_state, on_set_state);
-        g_state_func_hook = game::inline_hook_at(state_func, &state_func_thunk);
-        g_member_state_func_hook = game::inline_hook_at(member_state_func, &member_state_func_thunk);
-        g_warning_scene_update_hook = game::inline_hook_at(warning_scene_update, &hooked_warning_scene_update);
-        g_warning_state_dispatch_hook = game::mid_hook_at(warning_state_dispatch, on_warning_state_dispatch);
-    } else {
-        game_log::write("fps: unknown build, screen state timers not converted");
-    }
+    g_warning_scene_update_hook = game::inline_hook_at(warning_scene_update, &hooked_warning_scene_update);
+    g_warning_state_dispatch_hook = game::mid_hook_at(warning_state_dispatch, on_warning_state_dispatch);
     g_card_unit_poll_hook = game::mid_hook_at(card_unit_poll_body, on_card_unit_poll_body);
     g_credit_process_update_hook = game::inline_hook_at(credit_process_update, &hooked_credit_process_update);
     g_matching_wait_update_hook = game::inline_hook_at(matching_wait_update, &hooked_matching_wait_update);
+    g_matching_update_hook = game::mid_hook_at(matching_update_call, on_matching_update_call);
+    g_key_hold_ageing_hook = game::inline_hook_at(key_hold_ageing, &hooked_key_hold_ageing);
     game::patch_constant_operand(sound_fade_step_operand);
     network_pump::install(network_pump, frame_loop::updates);
     g_tower_led_step_hook = game::mid_hook_at(tower_led_step_compare, on_tower_led_step_compare);

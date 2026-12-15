@@ -16,11 +16,11 @@
 #include "games/booth/hi_speed_limit.h"
 #include "games/booth/hud_update.h"
 #include "games/booth/lobby_jump.h"
-#include "games/booth/matching_wait.h"
 #include "games/booth/menu_clock.h"
 #include "games/booth/menu_motion.h"
 #include "games/booth/menu_rate.h"
 #include "games/booth/music_select_steps.h"
+#include "games/booth/once_per_frame.h"
 #include "games/booth/play_offsets.h"
 #include "games/booth/result_steps.h"
 #include "games/booth/saved_offsets.h"
@@ -28,7 +28,11 @@
 #include "games/booth/screen_done.h"
 #include "games/booth/sites.h"
 #include "games/booth/song_end_steps.h"
+#include "games/booth/song_frame_starts.h"
 #include "games/booth/song_ticks.h"
+#include "games/booth/sort_dial_rate.h"
+#include "games/booth/state_frames.h"
+#include "games/booth/status_reads.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -50,11 +54,22 @@ constexpr pin_digits::Layout pin_digit_sites{
 constexpr input_hold::Layout input_hold_sites{
     .status_read{0x820EB, {0x0F, 0xB7, 0x4C, 0x24, 0x28}},
     .song_playing{layout::globals::game_work + layout::game_work::song_playing.offset},
+    .scene{layout::globals::scene},
 };
 
 int frames_per_update()
 {
     return frame_loop::full_rate() ? 1 : 2;
+}
+
+void install_music_select_holds()
+{
+    if (!music_select_steps::install()) {
+        game_log::write("fps: unknown build, the music select moves on half a frame early");
+    }
+    if (!sort_dial_rate::install()) {
+        game_log::write("fps: unknown build, the sort dial changes category on every update");
+    }
 }
 
 void install_step_holds()
@@ -71,17 +86,18 @@ void install_step_holds()
     if (!result_steps::install()) {
         game_log::write("fps: unknown build, the result screen moves on half a frame early");
     }
-    if (!music_select_steps::install()) {
-        game_log::write("fps: unknown build, the music select moves on half a frame early");
-    }
+    install_music_select_holds();
     if (!screen_done::install()) {
         game_log::write("fps: unknown build, the music select and game screens finish half a frame early");
     }
     if (!song_end_steps::install()) {
         game_log::write("fps: unknown build, the clear overlay moves on half a frame early");
     }
-    if (!matching_wait::install()) {
-        game_log::write("fps: unknown build, the matching wait reacts to its skip half a frame early");
+    if (!once_per_frame::install()) {
+        game_log::write("fps: unknown build, menu timers outside the screen states run twice as fast");
+    }
+    if (!status_reads::install()) {
+        game_log::write("fps: unknown build, screens can see a credit or a network change half a frame early");
     }
     if (!menu_clock::install()) {
         game_log::write("fps: unknown build, menu timers tick on every update");
@@ -103,6 +119,12 @@ void install_frame_rate()
     gameplay_rate::install();
     if (!song_ticks::install()) {
         game_log::write("fps: unknown build, songs keep 1/60 s ticks");
+    }
+    if (!song_frame_starts::install()) {
+        game_log::write("fps: unknown build, the song can end half a frame early");
+    }
+    if (!state_frames::install()) {
+        game_log::write("fps: unknown build, screen state timers not converted");
     }
     menu_rate::install();
     install_step_holds();

@@ -102,3 +102,25 @@ TEST_CASE("a member function machine is held at its own state field")
     CHECK(member_state_func.current.get(machine.at()) == waiting);
     CHECK(state_func.current.get(machine.at()) == 0);
 }
+
+TEST_CASE("a held machine inside a freed block is forgotten and its memory is never written again")
+{
+    SwitchHolds holds;
+    Machine machine;
+    switch_itself(holds, machine, 100);
+    holds.forget(machine.at(), sizeof(machine.words));
+    holds.start_update(101);
+    CHECK(machine.state() == closing);
+    holds.start_update(102);
+    CHECK(machine.state() == closing);
+}
+
+TEST_CASE("a freed block that ends before a held machine leaves the hold in place")
+{
+    SwitchHolds holds;
+    Machine machine;
+    switch_itself(holds, machine, 100);
+    holds.forget(machine.at() - sizeof(machine.words), sizeof(machine.words));
+    holds.start_update(101);
+    CHECK(machine.state() == waiting);
+}

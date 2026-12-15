@@ -6,6 +6,7 @@
 #include "features/scene_phases.h"
 #include "features/task_attaches.h"
 #include "games/booth/frame_loop.h"
+#include "games/booth/state_frames.h"
 #include "hook/game_module.h"
 
 #include <algorithm>
@@ -25,6 +26,9 @@ constexpr CodeSite game_scene_update{0x550B0, {0x55, 0x8B, 0xEC, 0x83, 0xE4}};
 constexpr CodeSite task_resumed{0x7ADE7, {0x6A, 0x04, 0x8B, 0xC3, 0xE8}};
 constexpr CodeSite task_dispatch{0x7AAF2, {0x8B, 0xC7, 0xE8, 0x77, 0x50}};
 constexpr CodeSite task_draw{0x7AC59, {0x8B, 0x10, 0x8B, 0xC8, 0x8B}};
+constexpr CodeSite task_attach_call{0x7AB1A, {0x8B, 0x10, 0x8B, 0xC8, 0x8B}};
+constexpr CodeSite task_attached{0x7AB26, {0x8B, 0xC7, 0xE8, 0x43, 0x50}};
+constexpr CodeSite task_dispatched{0x7AB4D, {0x8B, 0xC7, 0xE8, 0x1C, 0x50}};
 constexpr std::uintptr_t task_dispatch_attach = 0x7AB0D;
 constexpr std::uintptr_t task_dispatch_next = 0x7AB4D;
 constexpr std::uintptr_t task_draw_next = 0x7AC62;
@@ -69,6 +73,9 @@ std::array<safetyhook::MidHook, phase_switches.size()> g_phase_switch_hooks;
 safetyhook::MidHook g_task_resumed_hook;
 safetyhook::MidHook g_task_dispatch_hook;
 safetyhook::MidHook g_task_draw_hook;
+safetyhook::MidHook g_task_attach_call_hook;
+safetyhook::MidHook g_task_attached_hook;
+safetyhook::MidHook g_task_dispatched_hook;
 task_attaches::TaskAttaches g_task_attaches;
 std::unordered_map<std::uintptr_t, bool> g_flow_vtables;
 
@@ -94,7 +101,8 @@ constexpr std::array<safetyhook::MidHookFn, phase_switches.size()> phase_switch_
 
 bool sites_match()
 {
-    constexpr std::array required_sites{scene_task_update, task_resumed, task_dispatch, task_draw};
+    constexpr std::array required_sites{
+        scene_task_update, task_resumed, task_dispatch, task_draw, task_attach_call, task_attached, task_dispatched};
     return std::ranges::all_of(required_sites, [](const CodeSite& site) { return game::matches(site); })
         && std::ranges::all_of(g_scene_updates, [](const SceneUpdate& update) { return game::matches(update.site); })
         && std::ranges::all_of(phase_switches, [](const PhaseSwitch& entry) { return game::matches(entry.site); });
@@ -117,6 +125,16 @@ bool install_scene_phases()
 void on_task_resumed(safetyhook::Context& context)
 {
     resumed_tasks::note_resume(static_cast<std::int32_t>(context.esi), frame_loop::updates());
+}
+
+void on_task_attach_call(safetyhook::Context&)
+{
+    state_frames::count_runs_as_frames(true);
+}
+
+void on_task_attach_return(safetyhook::Context&)
+{
+    state_frames::count_runs_as_frames(false);
 }
 
 void on_task_dispatch(safetyhook::Context& context)
@@ -195,8 +213,12 @@ bool install()
     g_task_resumed_hook = game::mid_hook_at(task_resumed, on_task_resumed);
     g_task_dispatch_hook = game::mid_hook_at(task_dispatch, on_task_dispatch);
     g_task_draw_hook = game::mid_hook_at(task_draw, on_task_draw);
-    return install_scene_phases() && g_scene_task_update_hook && g_task_resumed_hook && g_task_dispatch_hook
-        && g_task_draw_hook;
+    g_task_attach_call_hook = game::mid_hook_at(task_attach_call, on_task_attach_call);
+    g_task_attached_hook = game::mid_hook_at(task_attached, on_task_attach_return);
+    g_task_dispatched_hook = game::mid_hook_at(task_dispatched, on_task_attach_return);
+    const bool attach_hooks = g_task_attach_call_hook && g_task_attached_hook && g_task_dispatched_hook;
+    return install_scene_phases() && attach_hooks && g_scene_task_update_hook && g_task_resumed_hook
+        && g_task_dispatch_hook && g_task_draw_hook;
 }
 
 }

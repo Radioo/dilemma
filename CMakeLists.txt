@@ -35,6 +35,9 @@ add_library(dilemma_core STATIC
     src/core/knob_filter.cpp
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
+    src/core/song_tick.cpp
+    src/core/song_watch.cpp
+    src/core/sort_dial.cpp
     src/core/relocations.cpp
     src/core/rtti.cpp
     src/core/song_clock.cpp
@@ -42,9 +45,11 @@ add_library(dilemma_core STATIC
     src/features/afp_clips.cpp
     src/features/afp_frame_passes.cpp
     src/features/fast_slow_indicator.cpp
+    src/features/freed_blocks.cpp
     src/features/input_hold.cpp
     src/features/knob_input.cpp
     src/features/machine_handover.cpp
+    src/features/machine_hold.cpp
     src/features/near_timing.cpp
     src/features/network_pump.cpp
     src/features/offset_rows.cpp
@@ -54,6 +59,10 @@ add_library(dilemma_core STATIC
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp
+    src/features/status_reads.cpp
+    src/features/chart_ticks.cpp
+    src/features/demo_end.cpp
+    src/features/song_tick_clock.cpp
     src/features/step_holds.cpp
     src/features/task_attaches.cpp
     src/features/tick_units.cpp
@@ -70,11 +79,11 @@ add_library(dilemma_core STATIC
     src/games/booth/hud_update.cpp
     src/games/booth/install.cpp
     src/games/booth/lobby_jump.cpp
-    src/games/booth/matching_wait.cpp
     src/games/booth/menu_clock.cpp
     src/games/booth/menu_motion.cpp
     src/games/booth/menu_rate.cpp
     src/games/booth/music_select_steps.cpp
+    src/games/booth/once_per_frame.cpp
     src/games/booth/play_offsets.cpp
     src/games/booth/result_steps.cpp
     src/games/booth/saved_offsets.cpp
@@ -82,8 +91,12 @@ add_library(dilemma_core STATIC
     src/games/booth/screen_done.cpp
     src/games/booth/snd_play.cpp
     src/games/booth/song_end_steps.cpp
+    src/games/booth/song_frame_starts.cpp
     src/games/booth/song_ticks.cpp
+    src/games/booth/sort_dial_rate.cpp
     src/games/booth/state_frames.cpp
+    src/games/booth/state_holds.cpp
+    src/games/booth/status_reads.cpp
     src/games/infinite_infection/afp_interp.cpp
     src/games/infinite_infection/afp_objects.cpp
     src/games/infinite_infection/audio.cpp
@@ -94,18 +107,24 @@ add_library(dilemma_core STATIC
     src/games/infinite_infection/hi_speed_limit.cpp
     src/games/infinite_infection/hud_steps.cpp
     src/games/infinite_infection/hud_update.cpp
+    src/games/infinite_infection/menu_glides.cpp
     src/games/infinite_infection/menu_rate.cpp
+    src/games/infinite_infection/once_per_frame.cpp
     src/games/infinite_infection/package_download.cpp
     src/games/infinite_infection/install.cpp
+    src/games/infinite_infection/lane_wobble.cpp
     src/games/infinite_infection/lobby_jump.cpp
     src/games/infinite_infection/play_offsets.cpp
     src/games/infinite_infection/saved_offsets.cpp
     src/games/infinite_infection/scene_base.cpp
     src/games/infinite_infection/song_end.cpp
+    src/games/infinite_infection/song_frame_starts.cpp
     src/games/infinite_infection/song_ticks.cpp
     src/games/infinite_infection/stage_loading.cpp
     src/games/infinite_infection/state_formulas.cpp
     src/games/infinite_infection/state_frames.cpp
+    src/games/infinite_infection/state_holds.cpp
+    src/games/infinite_infection/status_reads.cpp
     src/games/infinite_infection/result_rows.cpp
     src/hook/build.cpp
     src/hook/game_log.cpp
@@ -148,12 +167,18 @@ add_executable(dilemma_tests
     tests/config_test.cpp
     tests/cue_repeats_test.cpp
     tests/cut_rects_test.cpp
+    tests/demo_end_test.cpp
     tests/device_clock_test.cpp
     tests/dsound_emu_test.cpp
+    tests/frame_start_reads_test.cpp
     tests/keypad_presses_test.cpp
     tests/knob_filter_test.cpp
     tests/lobby_songs_test.cpp
     tests/machine_handover_test.cpp
+    tests/machine_hold_test.cpp
+    tests/song_tick_test.cpp
+    tests/song_watch_test.cpp
+    tests/sort_dial_test.cpp
     tests/switch_holds_test.cpp
     tests/step_holds_test.cpp
     tests/task_attaches_test.cpp
@@ -166,6 +191,7 @@ add_executable(dilemma_tests
     tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
     tests/tick_grid_test.cpp
+    tests/tick_units_test.cpp
 )
 target_link_libraries(dilemma_tests PRIVATE dilemma_core Catch2::Catch2WithMain)
 include(Catch)

@@ -18,9 +18,9 @@ struct Handover {
 
 std::unordered_map<std::uintptr_t, Handover> g_handovers;
 
-bool handover_pending(const Fields& fields, std::uintptr_t machine)
+bool runs_its_state(const Fields& fields, std::uintptr_t machine)
 {
-    return fields.pending.get(machine) != 0 || fields.sub_state_pending.get(machine) != 0;
+    return fields.owner.get(machine) != 0 && fields.current.get(machine) != 0 && fields.enabled.get(machine) != 0;
 }
 
 enum class PendingChange {
@@ -48,6 +48,11 @@ TakenHandover take_handover(std::uintptr_t machine, std::uint64_t updates)
     return {PendingChange::due, own};
 }
 
+}
+
+bool handover_pending(const Fields& fields, std::uintptr_t machine)
+{
+    return fields.pending.get(machine) != 0 || fields.sub_state_pending.get(machine) != 0;
 }
 
 bool frame_start(std::uint64_t update)
@@ -98,12 +103,20 @@ void count_run_as_frame(const Fields& fields, std::uintptr_t machine, RunCounts 
 
 void count_held_run(const Fields& fields, std::uintptr_t machine)
 {
-    const bool runs
-        = fields.owner.get(machine) != 0 && fields.current.get(machine) != 0 && fields.enabled.get(machine) != 0;
-    if (!runs || fields.pending.get(machine) != 0) {
+    if (!runs_its_state(fields, machine) || fields.pending.get(machine) != 0) {
         return;
     }
     fields.state_runs.set(machine, fields.state_runs.get(machine) + 1);
+}
+
+void count_skipped_run(const Fields& fields, std::uintptr_t machine)
+{
+    const RunCounts counts = run_counts(fields, machine);
+    if (!runs_its_state(fields, machine) || counts.state == 0) {
+        return;
+    }
+    fields.state_runs.set(machine, counts.state + 1);
+    fields.sub_state_runs.set(machine, counts.sub_state + 1);
 }
 
 RunOutcome run_with_outcome(

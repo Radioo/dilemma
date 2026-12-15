@@ -143,6 +143,7 @@ int __cdecl hooked_advance(std::uintptr_t layer, float dt)
     afp_timeline::LayerTracks* outer = g_advancing;
     g_advancing = &tracks;
     const int result = g_advance_hook.ccall<int>(layer, pass.dt);
+    g_frame_passes.advanced(layer, layer::accumulator.get(layer));
     g_advancing = outer;
     const int steps = afp_timeline::frame_steps(timing(layer), pass.dt, pass.accumulator);
     tracks.end_advance(steps, samples(layer));

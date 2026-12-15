@@ -1,7 +1,14 @@
 #include "games/infinite_infection/song_ticks.h"
 
+#include "core/memory.h"
+#include "core/song_tick.h"
+#include "features/chart_ticks.h"
+#include "features/demo_end.h"
 #include "features/frame_branch.h"
+#include "features/machine_handover.h"
+#include "features/song_tick_clock.h"
 #include "features/tick_units.h"
+#include "games/infinite_infection/frame_loop.h"
 #include "hook/game_module.h"
 
 #include <array>
@@ -29,8 +36,15 @@ constexpr CodeSite laser_judge_end_window{0x831F4, {0x2B, 0xD1, 0x57, 0x89, 0x44
 constexpr CodeSite laser_expected_position{0x833BA, {0x0F, 0xB7, 0x46, 0x20, 0x0F}};
 namespace laser_judge_tick_stack {
 constexpr Field<std::int32_t> ticks_since_start{0x1C};
-constexpr Field<std::uint8_t> chain_step{0x2C};
+constexpr Field<std::uintptr_t> knob{0x28};
 }
+constexpr CodeSite laser_hit_countdown{0x835B3, {0x8B, 0x47, 0x04, 0x8B, 0x4E}};
+constexpr CodeSite laser_miss_countdown{0x83608, {0x8B, 0x47, 0x04, 0xC7, 0x47}};
+constexpr std::uintptr_t laser_lanes = 0x18;
+constexpr std::uintptr_t laser_lane_stride = 0x28;
+constexpr Field<std::uint32_t> laser_slot_lane{0x00};
+constexpr Field<std::int32_t> laser_grace{0x04};
+constexpr Field<std::int32_t> knob_turn{0x20};
 constexpr CodeSite bt_judge_offset{0x85274, {0xF6, 0x05, 0x38, 0x2F, 0xBD}};
 constexpr CodeSite fx_judge_offset{0x85991, {0x83, 0xFD, 0xF2, 0x0F, 0x8C}};
 constexpr CodeSite bt_hold_chain{0x85543, {0x83, 0xFD, 0x05, 0x7C, 0x36}};
@@ -46,10 +60,40 @@ constexpr CodeSite laser_warning_window{0x8D6F6, {0x83, 0xC2, 0x78, 0x3B, 0xCA}}
 constexpr std::uint32_t laser_warning_ticks = 120;
 constexpr CodeSite spin_start_behind{0x8FF87, {0x49, 0x89, 0x8E, 0x64, 0x01}};
 constexpr CodeSite swing_start_behind{0x90263, {0x49, 0x89, 0x8E, 0x64, 0x01}};
-constexpr CodeSite demo_end_from_clip{0x8193C, {0x89, 0x8B, 0x8C, 0x00, 0x00}};
-constexpr CodeSite demo_fade_window{0x815F9, {0x39, 0x88, 0xFC, 0x00, 0x00}};
-constexpr std::uint32_t demo_fade_ticks = 90;
+constexpr demo_end::Layout demo_songs{
+    .clip_length_store{0x8193C, {0x89, 0x8B, 0x8C, 0x00, 0x00}},
+    .end_check{0x80FF7, {0x3B, 0x96, 0x8C, 0x00, 0x00}},
+    .end_unchecked = 0x81048,
+    .song_fade_check{0x815F9, {0x39, 0x88, 0xFC, 0x00, 0x00}},
+    .song_fade_limit = &Ctx::ecx,
+    .song_fade_work = &Ctx::eax,
+    .previous_tick{0xFC},
+    .movie_fade_check{0x81AE3, {0x83, 0xE9, 0x5A, 0x39, 0x8E}},
+    .movie_end_check{0x81B33, {0x83, 0xC4, 0x0C, 0x3B, 0x54}},
+};
+constexpr CodeSite tutorial_step_tick{0x95A0A, {0x0F, 0xBF, 0x46, 0x06, 0x6A}};
 constexpr CodeSite sync_record_tick{0x96D00, {0x89, 0x82, 0x3C, 0x93, 0x18}};
+
+constexpr song_tick_clock::Layout song_clock{
+    .start_check{0x8D01B, {0x8B, 0x45, 0x08, 0xE8, 0x2D}},
+    .start_checked = 0x8D07B,
+    .advance{0x89BBD, {0x89, 0x86, 0x0C, 0x01, 0x00}},
+    .start_time_taken{0x89C44, {0xE8, 0x07, 0xF3, 0x04, 0x00}},
+    .done = 0x89C84,
+    .tick{0x100},
+    .behind{0x108},
+    .target{0x10C},
+    .rules{.hold_ahead = 3, .behind_frames = 60, .far_behind = 2, .starts_at_zero = true},
+};
+constexpr chart_ticks::Layout chart_reader{
+    .read{0x8D167, {0x57, 0xE8, 0xD3, 0x6E, 0x00}},
+    .skipped_ticks_check{0x942EF, {0x3B, 0xC3, 0x7E, 0x1B, 0x8B}},
+    .ticks_advanced = &Ctx::eax,
+    .counted = 0x9431E,
+};
+constexpr CodeSite target_tick_update{0x94550, {0x8B, 0x0D, 0x44, 0x1B, 0x17}};
+constexpr game::Global<std::int32_t> target_tick{0x171B44};
+constexpr game::Global<std::uint32_t> sound_position_ms{0x189268};
 
 constexpr double ticks_per_minute = 7200.0;
 constexpr double scroll_divisor = 57600.0;
@@ -60,12 +104,6 @@ constexpr double spin_long_ticks = 86400.0;
 constexpr double adjust_line_ticks = 240.0;
 
 constexpr std::array tick_constants{
-    game::CodePatch{{0x89BDE, {0x83, 0xC1, 0x03, 0x3B, 0xC1}}, {0x83, 0xC1, 0x05, 0x3B, 0xC1}},
-    game::CodePatch{{0x89C0E, {0x00, 0x3C, 0x7D, 0x0D, 0x8B}}, {0x00, 0x78, 0x7D, 0x0D, 0x8B}},
-    game::CodePatch{{0x89C18, {0x83, 0xEA, 0x02, 0x3B, 0xC2}}, {0x83, 0xEA, 0x04, 0x3B, 0xC2}},
-    game::CodePatch{{0x94566, {0x8D, 0x14, 0x95, 0xAC, 0x0D}}, {0x8D, 0x14, 0xD5, 0x58, 0x1B}},
-    game::CodePatch{{0x94577, {0x83, 0xF9, 0x3C, 0x7E, 0x0D}}, {0x83, 0xF9, 0x78, 0x7E, 0x0D}},
-    game::CodePatch{{0x9457C, {0x83, 0xFA, 0x3C, 0x7F, 0x08}}, {0x83, 0xFA, 0x78, 0x7F, 0x08}},
     game::CodePatch{{0x941D9, {0x54, 0x02, 0x00, 0x00, 0x39}}, {0xA8, 0x04, 0x00, 0x00, 0x39}},
     game::CodePatch{{0x94223, {0x54, 0x02, 0x00, 0x00, 0x39}}, {0xA8, 0x04, 0x00, 0x00, 0x39}},
     game::CodePatch{{0x85B8F, {0x54, 0x02, 0x00, 0x00, 0x42}}, {0xA8, 0x04, 0x00, 0x00, 0x42}},
@@ -76,10 +114,6 @@ constexpr std::array tick_constants{
     game::CodePatch{{0x831B0, {0x05, 0x00, 0x00, 0x00, 0x8B}}, {0x0A, 0x00, 0x00, 0x00, 0x8B}},
     game::CodePatch{{0x82635, {0x83, 0xE0, 0x05, 0x89, 0x47}}, {0x83, 0xE0, 0x0A, 0x89, 0x47}},
     game::CodePatch{{0x82660, {0x83, 0xE2, 0x05, 0x89, 0x77}}, {0x83, 0xE2, 0x0A, 0x89, 0x77}},
-    game::CodePatch{{0x83555, {0x05, 0x00, 0x00, 0x00, 0xEB}}, {0x0A, 0x00, 0x00, 0x00, 0xEB}},
-    game::CodePatch{{0x83566, {0x83, 0xE0, 0xFD, 0x83, 0xC0}}, {0x83, 0xE0, 0xFA, 0x83, 0xC0}},
-    game::CodePatch{{0x83569, {0x83, 0xC0, 0x05, 0x89, 0x47}}, {0x83, 0xC0, 0x0A, 0x89, 0x47}},
-    game::CodePatch{{0x83371, {0x05, 0x00, 0x00, 0x00, 0x8B}}, {0x0A, 0x00, 0x00, 0x00, 0x8B}},
     game::CodePatch{{0x8505B, {0x83, 0xFA, 0xF2, 0x0F, 0x8C}}, {0x83, 0xFA, 0xE4, 0x0F, 0x8C}},
     game::CodePatch{{0x85084, {0x83, 0xFA, 0x09, 0x0F, 0x8C}}, {0x83, 0xFA, 0x12, 0x0F, 0x8C}},
     game::CodePatch{{0x8522D, {0x83, 0xEB, 0x03, 0x3B, 0xC8}}, {0x83, 0xEB, 0x06, 0x3B, 0xC8}},
@@ -126,9 +160,18 @@ constexpr std::array laser_alert_windows{
 };
 
 bool g_installed = false;
+LaserJudge g_laser_judge;
 safetyhook::InlineHook g_chart_load_hook;
+safetyhook::InlineHook g_target_tick_hook;
 safetyhook::InlineHook g_draw_adjust_whole_hook;
 std::array<safetyhook::MidHook, laser_alert_windows.size()> g_alert_hooks;
+
+void __cdecl hooked_target_tick_update()
+{
+    if (machine_handover::frame_start(frame_loop::updates())) {
+        target_tick.set(song_tick::next_target(target_tick.get(), sound_position_ms.get()));
+    }
+}
 
 char __stdcall hooked_chart_load(std::uintptr_t chart, std::uintptr_t path)
 {
@@ -165,16 +208,21 @@ void on_laser_end_window(Ctx& ctx)
 
 void on_laser_judge_end_window(Ctx& ctx)
 {
+    const std::uintptr_t lane = ctx.ebx + laser_lanes + laser_slot_lane.get(ctx.esi) * laser_lane_stride;
+    g_laser_judge = {.tick = static_cast<std::int32_t>(ctx.eax), .grace = laser_grace.get(lane)};
     ctx.edx = stock_ticks_after_subtracting(ctx.edx, static_cast<std::int32_t>(ctx.ecx));
+}
+
+void on_laser_countdown(Ctx& ctx)
+{
+    laser_grace.set(ctx.edi, laser_grace_to_count_down(laser_grace.get(ctx.edi), g_laser_judge));
 }
 
 void on_laser_expected_position(Ctx& ctx)
 {
-    if (laser_judge_tick_stack::chain_step.get(ctx.esp) == 0) {
-        return;
-    }
     const std::int32_t ticks = laser_judge_tick_stack::ticks_since_start.get(ctx.esp);
-    laser_judge_tick_stack::ticks_since_start.set(ctx.esp, doubled(stock_ticks_of_crossing(ticks)));
+    const std::int32_t turn = knob_turn.get(laser_judge_tick_stack::knob.get(ctx.esp));
+    laser_judge_tick_stack::ticks_since_start.set(ctx.esp, followed_laser_ticks(ticks, turn));
 }
 
 void on_bt_judge_offset(Ctx& ctx)
@@ -189,7 +237,7 @@ void on_fx_judge_offset(Ctx& ctx)
 
 bool chain_step_due(std::uint32_t ticks_since_start, std::int32_t length)
 {
-    const std::int32_t ticks = stock_ticks_of_crossing(static_cast<std::int32_t>(ticks_since_start));
+    const std::int32_t ticks = stock_ticks(static_cast<std::int32_t>(ticks_since_start));
     return ticks >= chain_step_first_tick && ticks < stock_ticks(length);
 }
 
@@ -215,19 +263,14 @@ void on_spin_start_behind(Ctx& ctx)
     --ctx.ecx;
 }
 
-void on_demo_end_from_clip(Ctx& ctx)
-{
-    ctx.ecx = doubled_register(ctx.ecx);
-}
-
-void on_demo_fade_window(Ctx& ctx)
-{
-    ctx.ecx -= demo_fade_ticks;
-}
-
 void on_sync_record_tick(Ctx& ctx)
 {
     ctx.eax = stock_ticks_register(ctx.eax);
+}
+
+void on_tutorial_step_tick(Ctx& ctx)
+{
+    ctx.edi = doubled_register(ctx.edi);
 }
 
 struct MidSite {
@@ -242,6 +285,8 @@ constexpr std::array mid_sites{
     MidSite{laser_end_window, on_laser_end_window},
     MidSite{laser_judge_end_window, on_laser_judge_end_window},
     MidSite{laser_expected_position, on_laser_expected_position},
+    MidSite{laser_hit_countdown, on_laser_countdown},
+    MidSite{laser_miss_countdown, on_laser_countdown},
     MidSite{bt_judge_offset, on_bt_judge_offset},
     MidSite{fx_judge_offset, on_fx_judge_offset},
     MidSite{bt_hold_chain, on_bt_hold_chain},
@@ -249,9 +294,8 @@ constexpr std::array mid_sites{
     MidSite{laser_warning_window, on_laser_warning_window},
     MidSite{spin_start_behind, on_spin_start_behind},
     MidSite{swing_start_behind, on_spin_start_behind},
-    MidSite{demo_end_from_clip, on_demo_end_from_clip},
-    MidSite{demo_fade_window, on_demo_fade_window},
     MidSite{sync_record_tick, on_sync_record_tick},
+    MidSite{tutorial_step_tick, on_tutorial_step_tick},
 };
 
 std::array<safetyhook::MidHook, mid_sites.size()> g_mid_hooks;
@@ -273,7 +317,8 @@ bool all_sites_match()
             return false;
         }
     }
-    return game::matches(chart_load) && game::matches(draw_adjust_whole)
+    return song_tick_clock::matches(song_clock) && chart_ticks::matches(chart_reader)
+        && game::matches(target_tick_update) && game::matches(chart_load) && game::matches(draw_adjust_whole)
         && frame_branch::all_match<laser_alert_windows>();
 }
 
@@ -293,12 +338,15 @@ bool install()
     game::patch_all(tick_constants);
     game::patch_all(tick_operands);
     g_chart_load_hook = game::inline_hook_at(chart_load, &hooked_chart_load);
+    g_target_tick_hook = game::inline_hook_at(target_tick_update, &hooked_target_tick_update);
     g_draw_adjust_whole_hook = game::inline_hook_at(draw_adjust_whole, &hooked_draw_adjust_whole);
     for (std::size_t i = 0; i < mid_sites.size(); ++i) {
         g_mid_hooks[i] = game::mid_hook_at(mid_sites[i].site, mid_sites[i].callback);
     }
     frame_branch::install<laser_alert_windows>(g_alert_hooks, std::make_index_sequence<laser_alert_windows.size()>());
-    return g_chart_load_hook && g_draw_adjust_whole_hook;
+    return song_tick_clock::install(song_clock, frame_loop::updates)
+        && chart_ticks::install(chart_reader, frame_loop::updates) && demo_end::install(demo_songs, frame_loop::updates)
+        && g_target_tick_hook && g_chart_load_hook && g_draw_adjust_whole_hook;
 }
 
 }

@@ -43,31 +43,34 @@ PassAdvance FramePasses::plan(const LayerAdvance& advance)
     return plan_before_frame_start(advance);
 }
 
+void FramePasses::advanced(std::uintptr_t layer, float accumulator)
+{
+    if (const auto half = m_half_steps.find(layer); half != m_half_steps.end()) {
+        half->second.after = accumulator;
+    }
+}
+
 PassAdvance FramePasses::plan_before_frame_start(const LayerAdvance& advance)
 {
     if (advance.update != m_half_step_update) {
         m_half_steps.clear();
         m_half_step_update = advance.update;
     }
-    if (!moving(advance)) {
-        return {advance.dt, advance.timing.accumulator};
-    }
-    const float dt = short_of_next_frame(advance.timing, advance.dt);
-    m_half_steps[advance.layer] = {advance.dt - dt, std::fabs(dt * advance.timing.speed)};
-    return {dt, advance.timing.accumulator};
+    const float accumulator = advance.timing.accumulator;
+    m_half_steps[advance.layer] = {.dt = advance.dt, .before = accumulator, .after = accumulator};
+    return {moving(advance) ? short_of_next_frame(advance.timing, advance.dt) : advance.dt, accumulator};
 }
 
-PassAdvance FramePasses::plan_frame_start(const LayerAdvance& advance)
+PassAdvance FramePasses::plan_frame_start(const LayerAdvance& advance) const
 {
-    HalfStep half{.withheld = advance.dt, .gained = 0.0f};
+    const float accumulator = advance.timing.accumulator;
+    HalfStep half{.dt = advance.dt, .before = accumulator, .after = accumulator};
     const auto found = m_half_steps.find(advance.layer);
     if (found != m_half_steps.end() && m_half_step_update + 1 == advance.update) {
         half = found->second;
     }
-    if (!moving(advance)) {
-        return {advance.dt, advance.timing.accumulator - half.gained};
-    }
-    return {advance.dt + half.withheld, advance.timing.accumulator};
+    const bool untouched = accumulator == half.after;
+    return {advance.dt + half.dt, untouched ? half.before : accumulator};
 }
 
 }

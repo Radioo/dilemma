@@ -139,3 +139,40 @@ TEST_CASE("a held back run of a stopped machine does not count")
     dilemma::machine_handover::count_held_run(member_state_func, machine.at());
     CHECK(member_state_func.state_runs.get(machine.at()) == 1);
 }
+
+TEST_CASE("a run skipped between frames counts on both run counters")
+{
+    using dilemma::machine_handover::state_func;
+    CountedMachine machine;
+    state_func.owner.set(machine.at(), 0x2000);
+    state_func.current.set(machine.at(), 0x3000);
+    state_func.enabled.set(machine.at(), 1);
+    state_func.state_runs.set(machine.at(), 5);
+    state_func.sub_state_runs.set(machine.at(), 3);
+    dilemma::machine_handover::count_skipped_run(state_func, machine.at());
+    CHECK(state_func.state_runs.get(machine.at()) == 6);
+    CHECK(state_func.sub_state_runs.get(machine.at()) == 4);
+}
+
+TEST_CASE("a state that has not run yet keeps its first run when a run is skipped")
+{
+    using dilemma::machine_handover::member_state_func;
+    CountedMachine machine;
+    member_state_func.owner.set(machine.at(), 0x2000);
+    member_state_func.current.set(machine.at(), 0x3000);
+    member_state_func.enabled.set(machine.at(), 1);
+    dilemma::machine_handover::count_skipped_run(member_state_func, machine.at());
+    CHECK(member_state_func.state_runs.get(machine.at()) == 0);
+    CHECK(member_state_func.sub_state_runs.get(machine.at()) == 0);
+}
+
+TEST_CASE("a stopped machine does not count a skipped run")
+{
+    using dilemma::machine_handover::state_func;
+    CountedMachine machine;
+    state_func.owner.set(machine.at(), 0x2001);
+    state_func.current.set(machine.at(), 0x3000);
+    state_func.state_runs.set(machine.at(), 5);
+    dilemma::machine_handover::count_skipped_run(state_func, machine.at());
+    CHECK(state_func.state_runs.get(machine.at()) == 5);
+}

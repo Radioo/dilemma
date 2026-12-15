@@ -16,6 +16,7 @@ bool shows(
 
 void SwitchHolds::start_update(std::uint64_t update)
 {
+    const std::scoped_lock lock(m_mutex);
     if (machine_handover::frame_start(update)) {
         show_held_switches();
         return;
@@ -25,6 +26,7 @@ void SwitchHolds::start_update(std::uint64_t update)
 
 void SwitchHolds::before_run(std::uintptr_t machine)
 {
+    const std::scoped_lock lock(m_mutex);
     const auto entry = m_holds.find(machine);
     if (entry == m_holds.end()) {
         return;
@@ -36,9 +38,16 @@ void SwitchHolds::before_run(std::uintptr_t machine)
     m_holds.erase(entry);
 }
 
+void SwitchHolds::forget(std::uintptr_t block, std::size_t size)
+{
+    const std::scoped_lock lock(m_mutex);
+    std::erase_if(m_holds, [block, size](const auto& entry) { return entry.first - block < size; });
+}
+
 void SwitchHolds::after_own_switch(
     const machine_handover::Fields& fields, std::uintptr_t machine, std::uintptr_t state_before, std::uint64_t update)
 {
+    const std::scoped_lock lock(m_mutex);
     const std::uintptr_t state = fields.current.get(machine);
     if (!machine_handover::frame_start(update) || state == state_before
         || fields.previous.get(machine) != state_before) {

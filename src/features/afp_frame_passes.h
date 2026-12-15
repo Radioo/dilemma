@@ -22,15 +22,17 @@ struct PassAdvance {
 class FramePasses {
 public:
     [[nodiscard]] PassAdvance plan(const LayerAdvance& advance);
+    void advanced(std::uintptr_t layer, float accumulator);
 
 private:
     struct HalfStep {
-        float withheld = 0.0f;
-        float gained = 0.0f;
+        float dt = 0.0f;
+        float before = 0.0f;
+        float after = 0.0f;
     };
 
     [[nodiscard]] PassAdvance plan_before_frame_start(const LayerAdvance& advance);
-    [[nodiscard]] PassAdvance plan_frame_start(const LayerAdvance& advance);
+    [[nodiscard]] PassAdvance plan_frame_start(const LayerAdvance& advance) const;
 
     std::unordered_map<std::uintptr_t, HalfStep> m_half_steps;
     std::uint64_t m_half_step_update = 0;

@@ -3,7 +3,7 @@
 #include "core/tick_grid.h"
 #include "games/booth/frame_pools.h"
 #include "games/booth/game_layout.h"
-#include "games/booth/menu_rate.h"
+#include "games/booth/state_frames.h"
 #include "hook/game_log.h"
 #include "hook/qpc_wait.h"
 
@@ -76,7 +76,7 @@ void on_pass_start(safetyhook::Context&)
 {
     State& state = *g_state;
     ++state.updates;
-    menu_rate::start_update(state.updates);
+    state_frames::start_update(state.updates);
 }
 
 void on_afp_render_call(safetyhook::Context& ctx)
