@@ -20,6 +20,7 @@ inline constexpr game::Global<std::uintptr_t> sound_system{0x63962F0};
 inline constexpr game::Global<std::int32_t> scene{0x16EE9C};
 inline constexpr std::uintptr_t game_work = 0x63C3F08;
 inline constexpr std::uintptr_t direct_sound_create8_import = 0x12F008;
+inline constexpr std::uintptr_t amp_volume_import = 0x12F518;
 inline constexpr std::uintptr_t log_body_misc_import = 0x12F714;
 inline constexpr game::Global<std::uintptr_t> property_search_import{0x12F6F0};
 inline constexpr game::Global<std::uintptr_t> property_node_create_import{0x12F6CC};

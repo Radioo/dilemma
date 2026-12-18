@@ -1,10 +1,10 @@
 #pragma once
 
-#include <string>
+#include "core/config.h"
 
 namespace dilemma::booth::audio {
 
-void install_asio(const std::string& device, double offset_ms);
+void install_asio(const Config& config);
 [[nodiscard]] bool song_locked();
 
 }

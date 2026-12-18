@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/output_pairs.h"
+
 #include <filesystem>
 #include <string>
 
@@ -14,6 +16,7 @@ struct Config {
     bool fps = true;
     AudioBackend audio_backend = AudioBackend::direct_sound;
     std::string asio_device;
+    int asio_outputs = output_pairs::stereo_outputs;
     double audio_offset_ms = 0.0;
 };
 

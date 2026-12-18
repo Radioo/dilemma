@@ -15,7 +15,7 @@ constexpr std::int16_t half_scale = 16384;
 
 IDirectSound8& device()
 {
-    static IDirectSound8* device = dilemma::dsound_emu::create_device(dilemma::dsound_emu::PlayCursor::mixed);
+    static IDirectSound8* device = dilemma::dsound_emu::create_device();
     return *device;
 }
 
@@ -300,17 +300,6 @@ std::int64_t qpc_now()
     return now.QuadPart;
 }
 
-IDirectSoundBuffer* heard_buffer(std::size_t frames)
-{
-    static IDirectSound8* device = dilemma::dsound_emu::create_device(dilemma::dsound_emu::PlayCursor::heard);
-    WAVEFORMATEX format = stereo_pcm();
-    DSBUFFERDESC const desc{sizeof(DSBUFFERDESC), DSBCAPS_GETCURRENTPOSITION2,
-        static_cast<DWORD>(frames * bytes_per_frame), 0, &format, {}};
-    IDirectSoundBuffer* buffer = nullptr;
-    REQUIRE(device->CreateSoundBuffer(&desc, &buffer, nullptr) == DS_OK);
-    return buffer;
-}
-
 DWORD play_cursor(IDirectSoundBuffer* buffer)
 {
     DWORD play = 0;
@@ -320,9 +309,9 @@ DWORD play_cursor(IDirectSoundBuffer* buffer)
 
 }
 
-TEST_CASE("a heard play cursor is the frame being heard now, not the frame mixed last")
+TEST_CASE("a play cursor is the frame being heard now, not the frame mixed last")
 {
-    IDirectSoundBuffer* buffer = heard_buffer(1000);
+    IDirectSoundBuffer* buffer = counting_buffer(1000);
     buffer->Play(0, 0, 0);
     constexpr std::int64_t heard_frames = 300;
     mix_at(buffer_frames * 8, qpc_now() - qpc_of_frames(heard_frames));
@@ -333,23 +322,13 @@ TEST_CASE("a heard play cursor is the frame being heard now, not the frame mixed
     buffer->Release();
 }
 
-TEST_CASE("a heard play cursor stays at the start until the first mixed block is heard")
+TEST_CASE("a play cursor stays at the start until the first mixed block is heard")
 {
-    IDirectSoundBuffer* buffer = heard_buffer(1000);
+    IDirectSoundBuffer* buffer = counting_buffer(1000);
     buffer->SetCurrentPosition(400);
     buffer->Play(0, 0, 0);
     mix_at(buffer_frames, qpc_now() + qpc_of_frames(44100));
     CHECK(play_cursor(buffer) == 400);
-    buffer->Stop();
-    buffer->Release();
-}
-
-TEST_CASE("a mixed play cursor is the frame after the last mixed block")
-{
-    IDirectSoundBuffer* buffer = counting_buffer(1000);
-    buffer->Play(0, 0, 0);
-    mix_at(buffer_frames, qpc_now() + qpc_of_frames(44100));
-    CHECK(play_cursor(buffer) == buffer_frames * bytes_per_frame);
     buffer->Stop();
     buffer->Release();
 }

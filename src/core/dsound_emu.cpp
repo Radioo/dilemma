@@ -32,17 +32,15 @@ WAVEFORMATEX buffer_format(const DSBUFFERDESC& desc, bool primary, Pcm& pcm)
     return format;
 }
 
-Buffer* new_buffer(const DSBUFFERDESC& desc, bool primary, PlayCursor play_cursor)
+Buffer* new_buffer(const DSBUFFERDESC& desc, bool primary)
 {
     auto pcm = std::make_shared<Pcm>();
     const WAVEFORMATEX format = buffer_format(desc, primary, *pcm);
-    return new Buffer(std::move(pcm), {desc.dwFlags, format, primary, play_cursor});
+    return new Buffer(std::move(pcm), {desc.dwFlags, format, primary});
 }
 
 class Device final : public IDirectSound8 {
 public:
-    explicit Device(PlayCursor play_cursor) : m_play_cursor(play_cursor) {}
-
     STDMETHODIMP QueryInterface(REFIID iid, void** out) noexcept override
     {
         if (iid == IID_IUnknown || iid == IID_IDirectSound || iid == IID_IDirectSound8) {
@@ -66,7 +64,7 @@ public:
             return DSERR_INVALIDPARAM;
         }
         return out_of_memory_as_error([&] {
-            *out = new_buffer(*desc, primary, m_play_cursor);
+            *out = new_buffer(*desc, primary);
             return DS_OK;
         });
     }
@@ -107,7 +105,6 @@ public:
 
 private:
     LONG m_refs = 1;
-    PlayCursor m_play_cursor;
 };
 
 std::optional<std::int64_t> song_frame_for_block(std::int64_t audible_qpc, std::size_t frames)
@@ -126,9 +123,9 @@ std::optional<std::int64_t> song_frame_for_block(std::int64_t audible_qpc, std::
 
 }
 
-IDirectSound8* create_device(PlayCursor play_cursor)
+IDirectSound8* create_device()
 {
-    return new Device(play_cursor);
+    return new Device;
 }
 
 void render(float* interleaved, std::size_t frames, std::int64_t audible_qpc)

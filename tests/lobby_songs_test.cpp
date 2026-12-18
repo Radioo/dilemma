@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <tuple>
+#include <variant>
 
 namespace {
 
@@ -54,4 +55,73 @@ TEST_CASE("a song past the end of the lobby flags has no lobby")
 TEST_CASE("an empty list has no song with a lobby")
 {
     CHECK(dilemma::next_lobby_position({}, lobbies_on_songs_1_and_3, 0) == std::nullopt);
+}
+
+TEST_CASE("the jump stays in the list while it has a lobby ahead of the cursor")
+{
+    constexpr std::array<std::uint32_t, 2> lobby_songs{9, 3};
+
+    const dilemma::LobbyTarget target = dilemma::next_lobby(sorted_songs, 0, lobby_songs);
+
+    CHECK(std::get<dilemma::LobbyInList>(target).position == 3);
+}
+
+TEST_CASE("the jump wraps in the list when the cursor is not on a lobby")
+{
+    constexpr std::array<std::uint32_t, 2> lobby_songs{9, 2};
+
+    const dilemma::LobbyTarget target = dilemma::next_lobby(sorted_songs, 3, lobby_songs);
+
+    CHECK(std::get<dilemma::LobbyInList>(target).position == 1);
+}
+
+TEST_CASE("the jump leaves the list after its last lobby when another song has one")
+{
+    constexpr std::array<std::uint32_t, 3> lobby_songs{2, 3, 9};
+
+    const dilemma::LobbyTarget target = dilemma::next_lobby(sorted_songs, 3, lobby_songs);
+
+    CHECK(std::get<dilemma::LobbyElsewhere>(target).song == 9);
+}
+
+TEST_CASE("the jump goes around the list when every lobby is in it")
+{
+    constexpr std::array<std::uint32_t, 2> lobby_songs{2, 3};
+
+    const dilemma::LobbyTarget target = dilemma::next_lobby(sorted_songs, 3, lobby_songs);
+
+    CHECK(std::get<dilemma::LobbyInList>(target).position == 1);
+}
+
+TEST_CASE("the jump leaves a list without lobbies")
+{
+    constexpr std::array<std::uint32_t, 1> lobby_songs{9};
+
+    CHECK(std::get<dilemma::LobbyElsewhere>(dilemma::next_lobby(sorted_songs, 2, lobby_songs)).song == 9);
+    CHECK(std::get<dilemma::LobbyElsewhere>(dilemma::next_lobby({}, std::nullopt, lobby_songs)).song == 9);
+}
+
+TEST_CASE("the jump starts at the first song when the list has no cursor")
+{
+    constexpr std::array<std::uint32_t, 2> lobby_songs{4, 3};
+
+    const dilemma::LobbyTarget target = dilemma::next_lobby(sorted_songs, std::nullopt, lobby_songs);
+
+    CHECK(std::get<dilemma::LobbyInList>(target).position == 0);
+}
+
+TEST_CASE("there is no jump without lobbies")
+{
+    CHECK(std::holds_alternative<std::monostate>(dilemma::next_lobby(sorted_songs, 0, {})));
+}
+
+TEST_CASE("a song is listed on the wanted difficulty or the next lower playable one, wrapping to the highest")
+{
+    constexpr dilemma::PlayableDifficulties no_fourth{true, true, true, false};
+    constexpr dilemma::PlayableDifficulties only_third{false, false, true, false};
+
+    CHECK(dilemma::listed_difficulty(1, no_fourth) == 1);
+    CHECK(dilemma::listed_difficulty(3, no_fourth) == 2);
+    CHECK(dilemma::listed_difficulty(0, only_third) == 2);
+    CHECK(dilemma::listed_difficulty(2, {}) == std::nullopt);
 }

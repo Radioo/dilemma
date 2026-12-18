@@ -4,6 +4,7 @@
 #include "features/afp_clips.h"
 #include "features/input_hold.h"
 #include "features/knob_input.h"
+#include "features/light_patterns.h"
 #include "features/pin_digits.h"
 #include "games/infinite_infection/afp_interp.h"
 #include "games/infinite_infection/afp_objects.h"
@@ -55,6 +56,7 @@ constexpr input_hold::Layout input_hold_sites{
     .scene{layout::globals::scene},
 };
 
+constexpr light_patterns::Layout light_pattern_sites{{0xDEFE0, {0x83, 0xEC, 0x08, 0x55, 0x57}}, 0xDF02F};
 constexpr pin_digits::Layout pin_digit_sites{
     .digit_entry{0x3DA6C, {0x8B, 0x6E, 0x0C, 0x83, 0xFD}},
     .digit_entry_done{0x3DBA7, {0x5F, 0x5D, 0x5B, 0xC3, 0xCC}},
@@ -119,6 +121,9 @@ void install_menu_parts()
     }
     if (!menu_glides::install()) {
         game_log::write("fps: unknown build, menu lists glide twice as fast");
+    }
+    if (!light_patterns::install(light_pattern_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, the light patterns run twice as fast");
     }
     if (!once_per_frame::install()) {
         game_log::write("fps: unknown build, menu timers outside the screen states run twice as fast");
@@ -196,7 +201,7 @@ void install(const Config& config)
     game_log::attach(layout::globals::log_body_misc_import);
     game_log::write(std::format("dilemma {}", version));
     if (config.audio_backend == AudioBackend::asio) {
-        audio::install_asio(config.asio_device, config.audio_offset_ms);
+        audio::install_asio(config);
     }
     if (config.fps) {
         install_frame_rate();

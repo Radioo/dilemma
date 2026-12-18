@@ -23,6 +23,28 @@ __declspec(naked) int eax_of_eax_call(std::uintptr_t, std::uintptr_t)
     }
 }
 
+__declspec(naked) std::uintptr_t eax_of_eax_ecx_call(std::uintptr_t, std::uintptr_t, std::uintptr_t)
+{
+    __asm {
+        mov eax, [esp + 8]
+        mov ecx, [esp + 12]
+        call dword ptr [esp + 4]
+        ret
+    }
+}
+
+__declspec(naked) std::uint8_t al_of_eax_esi_call(std::uintptr_t, std::uintptr_t, std::uintptr_t)
+{
+    __asm {
+        push esi
+        mov eax, [esp + 12]
+        mov esi, [esp + 16]
+        call dword ptr [esp + 8]
+        pop esi
+        ret
+    }
+}
+
 __declspec(naked) int eax_of_eax_float_call(std::uintptr_t, const EaxFloatCall&)
 {
     __asm {

@@ -36,12 +36,15 @@ constexpr std::size_t name_length = 32;
 constexpr DWORD switch_timeout_ms = 1000;
 constexpr DWORD direct_wait_ms = 10;
 constexpr long asio_engine_version2 = 2;
+constexpr output_pairs::PairGains full_gains{1.0f, 1.0f, 1.0f, 1.0f};
 
 struct State {
     Render render;
     long frames = 0;
-    std::array<ASIOBufferInfo, channels> buffers{};
-    std::array<ASIOSampleType, channels> types{};
+    int outputs = 0;
+    std::array<ASIOBufferInfo, output_pairs::all_outputs> buffers{};
+    std::array<ASIOSampleType, output_pairs::all_outputs> types{};
+    std::array<std::atomic<float>, output_pairs::pair_count> gains{};
     bool output_ready = false;
     HANDLE switched = nullptr;
     HANDLE done = nullptr;
@@ -55,7 +58,7 @@ struct State {
 State g_state;
 
 struct OpenJob {
-    std::string driver_name;
+    Request request;
     std::vector<std::string> log;
     bool ok = false;
 };
@@ -147,16 +150,24 @@ std::int64_t qpc_now()
     return now.QuadPart;
 }
 
+output_pairs::PairGains current_gains()
+{
+    output_pairs::PairGains gains{};
+    std::ranges::transform(g_state.gains, gains.begin(), [](const std::atomic<float>& gain) { return gain.load(); });
+    return gains;
+}
+
 void render_block(long index)
 {
     std::ranges::fill(g_state.mix, 0.0f);
     g_state.render(
         g_state.mix.data(), static_cast<std::size_t>(g_state.frames), g_state.block_qpc.load() + g_state.latency_qpc);
-    for (int channel = 0; channel < channels; ++channel) {
-        void* out = g_state.buffers[channel].buffers[index];
+    const output_pairs::PairGains gains = current_gains();
+    for (int output = 0; output < g_state.outputs; ++output) {
+        void* out = g_state.buffers[output].buffers[index];
         for (long frame = 0; frame < g_state.frames; ++frame) {
-            convert(
-                g_state.mix[static_cast<std::size_t>(frame * channels + channel)], g_state.types[channel], out, frame);
+            convert(output_pairs::sample(g_state.mix, static_cast<std::size_t>(frame), output, gains),
+                g_state.types[output], out, frame);
         }
     }
     if (g_state.output_ready) {
@@ -248,7 +259,7 @@ struct BufferSizes {
 
 bool load_driver(OpenJob& job, std::string& name)
 {
-    name = choose_driver(job.driver_name, job.log);
+    name = choose_driver(job.request.driver_name, job.log);
     if (name.empty()) {
         job.log.emplace_back("asio: no driver registered");
         return false;
@@ -273,9 +284,15 @@ std::optional<BufferSizes> configure_format(OpenJob& job)
     long outputs = 0;
     long granularity = 0;
     BufferSizes sizes;
-    if (ASIOGetChannels(&inputs, &outputs) != ASE_OK || outputs < channels
+    if (ASIOGetChannels(&inputs, &outputs) != ASE_OK
         || ASIOGetBufferSize(&sizes.minimum, &sizes.maximum, &sizes.preferred, &granularity) != ASE_OK) {
-        job.log.push_back(std::format("asio: needs {} outputs, driver has {}", channels, outputs));
+        job.log.emplace_back("asio: the driver does not report its outputs and buffer sizes");
+        return std::nullopt;
+    }
+    g_state.outputs = output_pairs::outputs_to_open(job.request.outputs, outputs);
+    job.log.push_back(std::format(
+        "asio: {} outputs asked for, driver has {}, opening {}", job.request.outputs, outputs, g_state.outputs));
+    if (g_state.outputs == 0) {
         return std::nullopt;
     }
     if (ASIOCanSampleRate(sample_rate) != ASE_OK || ASIOSetSampleRate(sample_rate) != ASE_OK) {
@@ -287,7 +304,7 @@ std::optional<BufferSizes> configure_format(OpenJob& job)
 
 bool read_channel_types(OpenJob& job)
 {
-    for (int channel = 0; channel < channels; ++channel) {
+    for (int channel = 0; channel < g_state.outputs; ++channel) {
         ASIOChannelInfo channel_info{};
         channel_info.channel = channel;
         channel_info.isInput = ASIOFalse;
@@ -305,11 +322,11 @@ bool create_buffers(OpenJob& job, long preferred)
 {
     g_state.output_ready = ASIOOutputReady() == ASE_OK;
     g_state.frames = preferred;
-    for (int channel = 0; channel < channels; ++channel) {
+    for (int channel = 0; channel < g_state.outputs; ++channel) {
         g_state.buffers[channel].isInput = ASIOFalse;
         g_state.buffers[channel].channelNum = channel;
     }
-    if (ASIOCreateBuffers(g_state.buffers.data(), channels, preferred, &g_callbacks) != ASE_OK) {
+    if (ASIOCreateBuffers(g_state.buffers.data(), g_state.outputs, preferred, &g_callbacks) != ASE_OK) {
         job.log.emplace_back("asio: createBuffers failed");
         return false;
     }
@@ -325,7 +342,7 @@ long start_render_thread(long preferred)
     QueryPerformanceFrequency(&frequency);
     g_state.latency_qpc = std::llround(output_latency * static_cast<double>(frequency.QuadPart) / sample_rate);
     g_state.device_clock.emplace(frequency.QuadPart, sample_rate);
-    g_state.mix.assign(static_cast<std::size_t>(preferred * channels), 0.0f);
+    g_state.mix.assign(static_cast<std::size_t>(preferred * output_pairs::pair_channels), 0.0f);
     g_state.switched = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_state.done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (HANDLE thread = CreateThread(nullptr, 0, render_thread, nullptr, 0, nullptr)) {
@@ -357,6 +374,9 @@ bool open_driver(OpenJob& job)
     if (!sizes || !create_buffers(job, sizes->preferred)) {
         return false;
     }
+    if (g_state.outputs == output_pairs::stereo_outputs) {
+        set_gains(full_gains);
+    }
     const long output_latency = start_render_thread(sizes->preferred);
     if (ASIOStart() != ASE_OK) {
         job.log.emplace_back("asio: start failed");
@@ -379,11 +399,18 @@ DWORD WINAPI open_thread(LPVOID parameter)
 
 }
 
-bool open(const std::string& driver_name, Render render, const Log& log)
+void set_gains(const output_pairs::PairGains& gains)
+{
+    for (std::size_t pair = 0; pair < gains.size(); ++pair) {
+        g_state.gains[pair] = gains[pair];
+    }
+}
+
+int open(const Request& request, Render render, const Log& log)
 {
     g_state.render = std::move(render);
     OpenJob job;
-    job.driver_name = driver_name;
+    job.request = request;
     if (HANDLE thread = CreateThread(nullptr, 0, open_thread, &job, 0, nullptr)) {
         WaitForSingleObject(thread, INFINITE);
         CloseHandle(thread);
@@ -391,7 +418,7 @@ bool open(const std::string& driver_name, Render render, const Log& log)
     for (const std::string& line : job.log) {
         log(line);
     }
-    return job.ok;
+    return job.ok ? g_state.outputs : 0;
 }
 
 }

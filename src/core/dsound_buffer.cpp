@@ -75,8 +75,7 @@ private:
 };
 
 Buffer::Buffer(std::shared_ptr<Pcm> pcm, const BufferSetup& setup)
-    : m_pcm(std::move(pcm)), m_flags(setup.flags), m_format(setup.format), m_primary(setup.primary),
-      m_play_cursor(setup.play_cursor)
+    : m_pcm(std::move(pcm)), m_flags(setup.flags), m_format(setup.format), m_primary(setup.primary)
 {
     if (!m_primary) {
         const std::scoped_lock lock(g_mixer.mutex);
@@ -93,7 +92,7 @@ Buffer::~Buffer()
 
 Buffer* Buffer::duplicate() const
 {
-    auto* copy = new Buffer(m_pcm, {m_flags, m_format, false, m_play_cursor});
+    auto* copy = new Buffer(m_pcm, {m_flags, m_format, false});
     copy->m_volume = m_volume;
     copy->m_gain = m_gain;
     return copy;
@@ -172,7 +171,7 @@ STDMETHODIMP Buffer::GetCurrentPosition(LPDWORD play, LPDWORD write) noexcept
 {
     const std::scoped_lock lock(g_mixer.mutex);
     if (play != nullptr) {
-        *play = m_play_cursor == PlayCursor::heard && m_playing ? heard_position(qpc_now()) : m_position;
+        *play = m_playing ? heard_position(qpc_now()) : m_position;
     }
     if (write != nullptr) {
         *write = write_cursor();

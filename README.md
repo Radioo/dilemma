@@ -13,6 +13,7 @@ It works only on SOUND VOLTEX BOOTH (`KFC:J:A:A:2013060300`).
 | `fps` | `enabled` | `1` | `0` turns off the 120 Hz changes |
 | `audio` | `backend` | `directsound` | `asio` replaces the game's DirectSound output |
 | `audio` | `asio_device` | empty | ASIO driver name, as listed under `HKLM\SOFTWARE\ASIO`; empty takes the first one |
+| `audio` | `asio_outputs` | `2` | with ASIO, `8` also plays on separate woofer and headphone outputs |
 | `audio` | `offset_ms` | `0` | with ASIO, plays the music this many ms later (negative is earlier) |
 
 ## What dilemma changes in the game
@@ -70,5 +71,9 @@ It works only on SOUND VOLTEX BOOTH (`KFC:J:A:A:2013060300`).
 
 - The game's DirectSound device is replaced by an ASIO output, opened and mixed the way SOUND VOLTEX ∇ does it. If
   the driver cannot be opened, the game keeps DirectSound.
+- With `audio.asio_outputs=8` the outputs are laid out as in SOUND VOLTEX ∇: 1 and 2 speakers, 3 and 4 woofer, 5 and 6
+  headphones, 7 and 8 speakers again. dilemma sets the game's volumes on these outputs and turns the amps to full. Keep
+  `2` if the headphone amp is fed from outputs 1 and 2, or it plays at full volume. A driver with fewer than 8 outputs
+  gets stereo.
 - The music of a song is started where the song clock says it must be heard, moved by `audio.offset_ms` and the
   audio offset.

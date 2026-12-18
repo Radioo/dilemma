@@ -25,6 +25,7 @@ add_library(dilemma_core STATIC
     src/core/afp_pose.cpp
     src/core/afp_timeline.cpp
     src/core/asio_output.cpp
+    src/core/carried_request.cpp
     src/core/config.cpp
     src/core/cue_repeats.cpp
     src/core/cut_rects.cpp
@@ -35,6 +36,7 @@ add_library(dilemma_core STATIC
     src/core/knob_filter.cpp
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
+    src/core/output_pairs.cpp
     src/core/song_tick.cpp
     src/core/song_watch.cpp
     src/core/sort_dial.cpp
@@ -44,10 +46,12 @@ add_library(dilemma_core STATIC
     src/core/tick_grid.cpp
     src/features/afp_clips.cpp
     src/features/afp_frame_passes.cpp
+    src/features/amp_volume.cpp
     src/features/fast_slow_indicator.cpp
     src/features/freed_blocks.cpp
     src/features/input_hold.cpp
     src/features/knob_input.cpp
+    src/features/light_patterns.cpp
     src/features/machine_handover.cpp
     src/features/machine_hold.cpp
     src/features/near_timing.cpp
@@ -164,6 +168,7 @@ add_executable(dilemma_tests
     tests/afp_pose_test.cpp
     tests/afp_frame_passes_test.cpp
     tests/boundary_test.cpp
+    tests/carried_request_test.cpp
     tests/config_test.cpp
     tests/cue_repeats_test.cpp
     tests/cut_rects_test.cpp
@@ -185,6 +190,7 @@ add_executable(dilemma_tests
     tests/rtti_test.cpp
     tests/menu_ticks_test.cpp
     tests/near_timing_test.cpp
+    tests/output_pairs_test.cpp
     tests/play_offsets_test.cpp
     tests/register_calls_test.cpp
     tests/relocations_test.cpp

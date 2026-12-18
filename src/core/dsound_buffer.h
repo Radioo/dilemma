@@ -62,7 +62,6 @@ struct BufferSetup {
     DWORD flags;
     WAVEFORMATEX format;
     bool primary;
-    PlayCursor play_cursor;
 };
 
 class Buffer final : public IDirectSoundBuffer8, public IDirectSoundNotify {
@@ -124,7 +123,6 @@ private:
     DWORD m_flags;
     WAVEFORMATEX m_format;
     bool m_primary;
-    PlayCursor m_play_cursor;
     std::array<MixedBlock, remembered_blocks> m_mixed{};
     std::size_t m_mixed_count = 0;
     bool m_playing = false;

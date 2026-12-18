@@ -4,6 +4,7 @@
 #include "features/afp_clips.h"
 #include "features/input_hold.h"
 #include "features/knob_input.h"
+#include "features/light_patterns.h"
 #include "features/pin_digits.h"
 #include "games/booth/afp_interp.h"
 #include "games/booth/afp_objects.h"
@@ -44,6 +45,7 @@ namespace dilemma::booth {
 
 namespace {
 
+constexpr light_patterns::Layout light_pattern_sites{{0x82830, {0x83, 0xEC, 0x20, 0x3B, 0x4E}}, 0x8287B};
 constexpr pin_digits::Layout pin_digit_sites{
     .digit_entry{0x3D08C, {0x8B, 0x6E, 0x0C, 0x83, 0xFD}},
     .digit_entry_done{0x3D1C7, {0x5F, 0x5D, 0x5B, 0xC3, 0xCC}},
@@ -69,6 +71,13 @@ void install_music_select_holds()
     }
     if (!sort_dial_rate::install()) {
         game_log::write("fps: unknown build, the sort dial changes category on every update");
+    }
+}
+
+void install_light_patterns()
+{
+    if (!light_patterns::install(light_pattern_sites, frame_loop::updates)) {
+        game_log::write("fps: unknown build, the light patterns run twice as fast");
     }
 }
 
@@ -127,6 +136,7 @@ void install_frame_rate()
         game_log::write("fps: unknown build, screen state timers not converted");
     }
     menu_rate::install();
+    install_light_patterns();
     install_step_holds();
     if (!afp_rate::install(libafp)) {
         game_log::write("fps: unknown libafp build, new AFP clips are not held for their first frame");
@@ -176,7 +186,7 @@ void install(const Config& config)
     game_log::attach(layout::globals::log_body_misc_import);
     game_log::write(std::format("dilemma {}", version));
     if (config.audio_backend == AudioBackend::asio) {
-        audio::install_asio(config.asio_device, config.audio_offset_ms);
+        audio::install_asio(config);
     }
     if (config.fps) {
         install_frame_rate();

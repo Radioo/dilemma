@@ -62,6 +62,24 @@ __declspec(naked) void eax_ecx_first_second_base4()
     }
 }
 
+__declspec(naked) void eax_times_ten_plus_ecx()
+{
+    __asm {
+        imul eax, eax, 10
+        add eax, ecx
+        ret
+    }
+}
+
+__declspec(naked) void eax_times_ten_plus_esi()
+{
+    __asm {
+        imul eax, eax, 10
+        add eax, esi
+        ret
+    }
+}
+
 template <typename Fn> std::uintptr_t code_address(Fn* function)
 {
     return dilemma::address_of(dilemma::game::code_pointer(function));
@@ -104,4 +122,14 @@ TEST_CASE("a call with eax, ecx and two arguments the callee pops returns the al
         == 228);
     CHECK(al_of_eax_ecx_call(code_address(&eax_ecx_first_second_base4), {.eax = 0, .ecx = 1, .first = 2, .second = 3})
         == 27);
+}
+
+TEST_CASE("eax_of_eax_ecx_call passes both registers and returns eax")
+{
+    CHECK(dilemma::register_calls::eax_of_eax_ecx_call(code_address(&eax_times_ten_plus_ecx), 400, 2) == 4002);
+}
+
+TEST_CASE("al_of_eax_esi_call passes both registers and returns al")
+{
+    CHECK(dilemma::register_calls::al_of_eax_esi_call(code_address(&eax_times_ten_plus_esi), 4, 2) == 42);
 }

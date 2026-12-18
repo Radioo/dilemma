@@ -1,10 +1,10 @@
 #pragma once
 
-#include <string>
+#include "core/config.h"
 
 namespace dilemma::infinite_infection::audio {
 
-void install_asio(const std::string& device, double offset_ms);
+void install_asio(const Config& config);
 [[nodiscard]] int device_offset_ms();
 
 }

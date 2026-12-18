@@ -14,12 +14,7 @@
 
 namespace dilemma::dsound_emu {
 
-enum class PlayCursor {
-    mixed,
-    heard
-};
-
-IDirectSound8* create_device(PlayCursor play_cursor);
+IDirectSound8* create_device();
 void render(float* interleaved, std::size_t frames, std::int64_t audible_qpc);
 void begin_song_batch(std::int64_t song_start_qpc, double song_lead_seconds);
 void end_song_batch();
