@@ -14,7 +14,6 @@ namespace globals {
 inline constexpr game::Global<std::uintptr_t> card_unit_device{0x3398D74};
 inline constexpr game::Global<std::uintptr_t> credit_results{0x5BD34F4};
 inline constexpr game::Global<std::int32_t> song_position_ms{0x189268};
-inline constexpr game::Global<std::int32_t> result_chain_count{0x171730};
 inline constexpr game::Global<std::int32_t> result_near_count{0x171738};
 inline constexpr game::Global<std::uintptr_t> sound_system{0x63962F0};
 inline constexpr game::Global<std::int32_t> scene{0x16EE9C};

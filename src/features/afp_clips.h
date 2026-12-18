@@ -29,6 +29,7 @@ void set_scale(int clip, float scale);
 void set_matrix(int clip, const afp_math::Matrix& matrix);
 void set_color(int clip, const Color& color);
 void set_visible(int clip, bool visible);
+void set_additive(int clip);
 void set_mask(int clip, const CutRect& rect);
 [[nodiscard]] afp_math::Matrix matrix_of(int clip);
 [[nodiscard]] std::array<float, 2> anchor_of(int clip);

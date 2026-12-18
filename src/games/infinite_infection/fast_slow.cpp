@@ -3,7 +3,7 @@
 #include "features/fast_slow_indicator.h"
 #include "features/near_timing.h"
 #include "games/infinite_infection/game_layout.h"
-#include "games/infinite_infection/result_rows.h"
+#include "games/infinite_infection/result_line.h"
 #include "hook/game_module.h"
 
 #include <cstdint>
@@ -49,10 +49,10 @@ void on_result_counts_shown(safetyhook::Context& ctx)
         return;
     }
     if (near_timing::total() != layout::globals::result_near_count.get()) {
-        result_rows::restore(panel);
+        result_line::hide(panel);
         return;
     }
-    result_rows::update(panel);
+    result_line::update(panel);
 }
 
 }
@@ -66,10 +66,9 @@ void show_latest_near(std::uintptr_t hud)
     fast_slow_indicator::update(layout::BM2DLayer::afp_layer.get(panel), song_placement);
 }
 
-bool install(HMODULE afputils)
+bool install()
 {
-    if (!result_rows::install(afputils) || !game::matches(song_counters_reset) || !game::matches(near_judged)
-        || !game::matches(result_counts_shown)) {
+    if (!game::matches(song_counters_reset) || !game::matches(near_judged) || !game::matches(result_counts_shown)) {
         return false;
     }
     g_reset_hook = game::inline_hook_at(song_counters_reset, &hooked_song_counters_reset);

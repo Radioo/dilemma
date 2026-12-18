@@ -61,10 +61,4 @@ inline constexpr Field<afp_pose::ColorTransform> color{0xB0};
 inline constexpr Field<std::uint32_t> id{0x11C};
 }
 
-namespace image_info {
-inline constexpr std::size_t size = 48;
-inline constexpr Field<std::int32_t> width{0x14};
-inline constexpr Field<std::int32_t> height{0x18};
-}
-
 }

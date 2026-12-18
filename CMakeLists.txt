@@ -34,6 +34,7 @@ add_library(dilemma_core STATIC
     src/core/dsound_emu.cpp
     src/core/keypad_presses.cpp
     src/core/knob_filter.cpp
+    src/core/glyph_line.cpp
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
     src/core/output_pairs.cpp
@@ -129,7 +130,7 @@ add_library(dilemma_core STATIC
     src/games/infinite_infection/state_frames.cpp
     src/games/infinite_infection/state_holds.cpp
     src/games/infinite_infection/status_reads.cpp
-    src/games/infinite_infection/result_rows.cpp
+    src/games/infinite_infection/result_line.cpp
     src/hook/build.cpp
     src/hook/game_log.cpp
     src/hook/game_module.cpp
@@ -178,6 +179,7 @@ add_executable(dilemma_tests
     tests/frame_start_reads_test.cpp
     tests/keypad_presses_test.cpp
     tests/knob_filter_test.cpp
+    tests/glyph_line_test.cpp
     tests/lobby_songs_test.cpp
     tests/machine_handover_test.cpp
     tests/machine_hold_test.cpp

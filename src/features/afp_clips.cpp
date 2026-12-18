@@ -20,11 +20,14 @@ constexpr int position = 0x1000;
 constexpr int scale = 0x1003;
 constexpr int color_multiply = 0x1004;
 constexpr int color_add = 0x1005;
+constexpr int blend = 0x1006;
 constexpr int visible = 0x1007;
 constexpr int matrix = 0x100E;
 constexpr int anchor = 0x101B;
 constexpr int local_mask = 0x1024;
 }
+
+constexpr std::uintptr_t additive_blend = 8;
 
 Objects g_objects{};
 LayerFind g_find = nullptr;
@@ -102,6 +105,11 @@ void set_color(int clip, const Color& color)
 void set_visible(int clip, bool visible)
 {
     g_set_param(clip, param::visible, visible ? 1 : 0);
+}
+
+void set_additive(int clip)
+{
+    g_set_param(clip, param::blend, additive_blend);
 }
 
 void set_mask(int clip, const CutRect& rect)

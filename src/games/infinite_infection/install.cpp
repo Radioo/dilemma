@@ -182,7 +182,7 @@ void install_hud()
     if (!hud_update::install()) {
         game_log::write("hud: unknown build, in-song FAST/SLOW not shown");
     }
-    if (!fast_slow::install(game::wait_for_module("libafputils-win32.dll"))) {
+    if (!fast_slow::install()) {
         game_log::write("hud: unknown build, FAST/SLOW not shown");
     }
     if (!play_offsets::install()) {
