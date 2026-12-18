@@ -13,6 +13,8 @@ endif()
 find_package(safetyhook CONFIG REQUIRED)
 find_package(unofficial-asiosdk CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
+find_package(md4c CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
 add_library(asio_host STATIC)
 target_link_libraries(asio_host PRIVATE unofficial::asiosdk::host)
@@ -35,6 +37,7 @@ add_library(dilemma_core STATIC
     src/core/keypad_presses.cpp
     src/core/knob_filter.cpp
     src/core/glyph_line.cpp
+    src/core/https_get.cpp
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
     src/core/output_pairs.cpp
@@ -42,12 +45,17 @@ add_library(dilemma_core STATIC
     src/core/song_watch.cpp
     src/core/sort_dial.cpp
     src/core/relocations.cpp
+    src/core/release_feed.cpp
+    src/core/release_notes.cpp
+    src/core/release_page.cpp
+    src/core/release_version.cpp
     src/core/rtti.cpp
     src/core/song_clock.cpp
     src/core/tick_grid.cpp
     src/features/afp_clips.cpp
     src/features/afp_frame_passes.cpp
     src/features/amp_volume.cpp
+    src/features/boot_version_row.cpp
     src/features/fast_slow_indicator.cpp
     src/features/freed_blocks.cpp
     src/features/input_hold.cpp
@@ -61,6 +69,8 @@ add_library(dilemma_core STATIC
     src/features/pin_digits.cpp
     src/features/play_offsets.cpp
     src/features/profile_offsets.cpp
+    src/features/release_check.cpp
+    src/features/release_screen.cpp
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp
@@ -148,7 +158,8 @@ add_dependencies(dilemma_core dilemma_version)
 target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
-target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32)
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp
+                                           md4c::md4c nlohmann_json::nlohmann_json)
 
 add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
 target_link_libraries(dilemma PRIVATE dilemma_core)
@@ -196,6 +207,10 @@ add_executable(dilemma_tests
     tests/play_offsets_test.cpp
     tests/register_calls_test.cpp
     tests/relocations_test.cpp
+    tests/release_feed_test.cpp
+    tests/release_notes_test.cpp
+    tests/release_page_test.cpp
+    tests/release_version_test.cpp
     tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
     tests/tick_grid_test.cpp

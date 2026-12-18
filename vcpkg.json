@@ -4,6 +4,8 @@
   "dependencies": [
     "asiosdk",
     "catch2",
+    "md4c",
+    "nlohmann-json",
     "safetyhook"
   ]
 }

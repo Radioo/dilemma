@@ -2,10 +2,12 @@
 
 #include "dilemma_version.h"
 #include "features/afp_clips.h"
+#include "features/boot_version_row.h"
 #include "features/input_hold.h"
 #include "features/knob_input.h"
 #include "features/light_patterns.h"
 #include "features/pin_digits.h"
+#include "features/release_screen.h"
 #include "games/infinite_infection/afp_interp.h"
 #include "games/infinite_infection/afp_objects.h"
 #include "games/infinite_infection/audio.h"
@@ -54,6 +56,20 @@ constexpr input_hold::Layout input_hold_sites{
     .status_read{0xDE88B, {0x0F, 0xB7, 0x4C, 0x24, 0x28}},
     .song_playing{layout::globals::game_work + layout::game_work::song_playing.offset},
     .scene{layout::globals::scene},
+};
+
+constexpr boot_version_row::Layout boot_version_row_sites{
+    .rows_start{0x534D5, {0xD9, 0xE8, 0xD9, 0x54, 0x24}},
+    .print_colored{0xC9D80, {0x81, 0xEC, 0x0C, 0x02, 0x00}},
+};
+
+constexpr release_screen::Layout release_screen_sites{
+    .texts_start{0x556F6, {0x8B, 0x86, 0x8C, 0x00, 0x00}},
+    .leave{0x55520, {0x8B, 0x17, 0x8B, 0x42, 0x2C}},
+    .stay = 0x554E4,
+    .print_colored{boot_version_row_sites.print_colored},
+    .start_pressed = 0x1FFA0,
+    .text_engine = 0x5DCC648,
 };
 
 constexpr light_patterns::Layout light_pattern_sites{{0xDEFE0, {0x83, 0xEC, 0x08, 0x55, 0x57}}, 0xDF02F};
@@ -200,6 +216,12 @@ void install(const Config& config)
 {
     game_log::attach(layout::globals::log_body_misc_import);
     game_log::write(std::format("dilemma {}", version));
+    if (!boot_version_row::install(boot_version_row_sites)) {
+        game_log::write("boot: unknown build, version not shown on the boot screen");
+    }
+    if (config.release_check && !release_screen::install(release_screen_sites)) {
+        game_log::write("updates: unknown build, new releases not shown on the update check screen");
+    }
     if (config.audio_backend == AudioBackend::asio) {
         audio::install_asio(config);
     }
