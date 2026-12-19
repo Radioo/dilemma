@@ -17,16 +17,6 @@ __declspec(naked) void eax_times_three()
     }
 }
 
-__declspec(naked) void eax_plus_first_plus_float_second()
-{
-    __asm {
-        cvttss2si ecx, dword ptr [esp + 8]
-        add eax, ecx
-        add eax, [esp + 4]
-        ret
-    }
-}
-
 __declspec(naked) void esi_plus_one()
 {
     __asm {
@@ -80,6 +70,30 @@ __declspec(naked) void eax_times_ten_plus_esi()
     }
 }
 
+__declspec(naked) void registers_and_arguments_digits()
+{
+    __asm {
+        imul eax, eax, 10
+        add eax, ecx
+        imul eax, eax, 10
+        add eax, edx
+        imul eax, eax, 10
+        add eax, ebx
+        imul eax, eax, 10
+        add eax, esi
+        imul eax, eax, 10
+        add eax, edi
+        imul eax, eax, 10
+        add eax, [esp + 4]
+        imul eax, eax, 10
+        add eax, [esp + 8]
+        xor ebx, ebx
+        xor esi, esi
+        xor edi, edi
+        ret 4
+    }
+}
+
 template <typename Fn> std::uintptr_t code_address(Fn* function)
 {
     return dilemma::address_of(dilemma::game::code_pointer(function));
@@ -90,17 +104,6 @@ template <typename Fn> std::uintptr_t code_address(Fn* function)
 TEST_CASE("a call with eax returns the eax the called code left")
 {
     CHECK(dilemma::register_calls::eax_of_eax_call(code_address(&eax_times_three), 14) == 42);
-}
-
-TEST_CASE("a call with eax, an argument and a float argument the caller pops returns the eax the called code left")
-{
-    using dilemma::register_calls::eax_of_eax_float_call;
-    CHECK(
-        eax_of_eax_float_call(code_address(&eax_plus_first_plus_float_second), {.eax = 40, .first = 0, .second = 2.0f})
-        == 42);
-    CHECK(
-        eax_of_eax_float_call(code_address(&eax_plus_first_plus_float_second), {.eax = 7, .first = 100, .second = 5.0f})
-        == 112);
 }
 
 TEST_CASE("a call with esi returns the eax the called code left")
@@ -132,4 +135,12 @@ TEST_CASE("eax_of_eax_ecx_call passes both registers and returns eax")
 TEST_CASE("al_of_eax_esi_call passes both registers and returns al")
 {
     CHECK(dilemma::register_calls::al_of_eax_esi_call(code_address(&eax_times_ten_plus_esi), 4, 2) == 42);
+}
+
+TEST_CASE("a recorded call is made again with every register and argument, however many arguments the callee pops")
+{
+    using dilemma::register_calls::eax_of_recorded_call;
+    CHECK(eax_of_recorded_call(code_address(&registers_and_arguments_digits),
+              {.eax = 1, .ecx = 2, .edx = 3, .ebx = 4, .esi = 5, .edi = 6, .first = 7, .second = 8})
+        == 12345678);
 }

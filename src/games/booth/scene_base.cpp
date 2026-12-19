@@ -1,6 +1,7 @@
 #include "games/booth/scene_base.h"
 
 #include "core/rtti.h"
+#include "features/closed_screens.h"
 #include "features/machine_handover.h"
 #include "features/resumed_tasks.h"
 #include "features/scene_phases.h"
@@ -26,6 +27,7 @@ constexpr CodeSite game_scene_update{0x550B0, {0x55, 0x8B, 0xEC, 0x83, 0xE4}};
 constexpr CodeSite task_resumed{0x7ADE7, {0x6A, 0x04, 0x8B, 0xC3, 0xE8}};
 constexpr CodeSite task_dispatch{0x7AAF2, {0x8B, 0xC7, 0xE8, 0x77, 0x50}};
 constexpr CodeSite task_draw{0x7AC59, {0x8B, 0x10, 0x8B, 0xC8, 0x8B}};
+constexpr CodeSite task_closed{0x7A970, {0x8B, 0x06, 0x8B, 0x50, 0x1C}};
 constexpr CodeSite task_attach_call{0x7AB1A, {0x8B, 0x10, 0x8B, 0xC8, 0x8B}};
 constexpr CodeSite task_attached{0x7AB26, {0x8B, 0xC7, 0xE8, 0x43, 0x50}};
 constexpr CodeSite task_dispatched{0x7AB4D, {0x8B, 0xC7, 0xE8, 0x1C, 0x50}};
@@ -73,10 +75,12 @@ std::array<safetyhook::MidHook, phase_switches.size()> g_phase_switch_hooks;
 safetyhook::MidHook g_task_resumed_hook;
 safetyhook::MidHook g_task_dispatch_hook;
 safetyhook::MidHook g_task_draw_hook;
+safetyhook::MidHook g_task_closed_hook;
 safetyhook::MidHook g_task_attach_call_hook;
 safetyhook::MidHook g_task_attached_hook;
 safetyhook::MidHook g_task_dispatched_hook;
 task_attaches::TaskAttaches g_task_attaches;
+closed_screens::ClosedScreens g_closed_screens;
 std::unordered_map<std::uintptr_t, bool> g_flow_vtables;
 
 template <std::size_t Index> int __fastcall hooked_scene_update(std::uintptr_t scene, void*, int a, int b)
@@ -101,8 +105,8 @@ constexpr std::array<safetyhook::MidHookFn, phase_switches.size()> phase_switch_
 
 bool sites_match()
 {
-    constexpr std::array required_sites{
-        scene_task_update, task_resumed, task_dispatch, task_draw, task_attach_call, task_attached, task_dispatched};
+    constexpr std::array required_sites{scene_task_update, task_resumed, task_dispatch, task_draw, task_closed,
+        task_attach_call, task_attached, task_dispatched};
     return std::ranges::all_of(required_sites, [](const CodeSite& site) { return game::matches(site); })
         && std::ranges::all_of(g_scene_updates, [](const SceneUpdate& update) { return game::matches(update.site); })
         && std::ranges::all_of(phase_switches, [](const PhaseSwitch& entry) { return game::matches(entry.site); });
@@ -151,13 +155,6 @@ void on_task_dispatch(safetyhook::Context& context)
     }
 }
 
-void on_task_draw(safetyhook::Context& context)
-{
-    if (g_task_attaches.held(context.eax)) {
-        context.eip = game::address(task_draw_next);
-    }
-}
-
 int update_as_resumed(std::uintptr_t scene)
 {
     const std::int32_t settled_state = scene_task_state.get(scene);
@@ -176,6 +173,20 @@ bool is_flow(std::uintptr_t sequence)
     }
     const std::array flow_types{base_flow_type.address(), app_main_flow_type.address()};
     return g_flow_vtables[vtable] = rtti::derives_from(sequence, flow_types);
+}
+
+void on_task_draw(safetyhook::Context& context)
+{
+    if (g_task_attaches.held(context.eax)) {
+        context.eip = game::address(task_draw_next);
+    } else if (!is_flow(context.eax)) {
+        g_closed_screens.drawn(context.eax, frame_loop::updates());
+    }
+}
+
+void on_task_closed(safetyhook::Context& context)
+{
+    g_closed_screens.closed(context.esi, frame_loop::updates());
 }
 
 bool waits_for_frame_start(std::uintptr_t scene, std::uint64_t update)
@@ -213,12 +224,18 @@ bool install()
     g_task_resumed_hook = game::mid_hook_at(task_resumed, on_task_resumed);
     g_task_dispatch_hook = game::mid_hook_at(task_dispatch, on_task_dispatch);
     g_task_draw_hook = game::mid_hook_at(task_draw, on_task_draw);
+    g_task_closed_hook = game::mid_hook_at(task_closed, on_task_closed);
     g_task_attach_call_hook = game::mid_hook_at(task_attach_call, on_task_attach_call);
     g_task_attached_hook = game::mid_hook_at(task_attached, on_task_attach_return);
     g_task_dispatched_hook = game::mid_hook_at(task_dispatched, on_task_attach_return);
     const bool attach_hooks = g_task_attach_call_hook && g_task_attached_hook && g_task_dispatched_hook;
     return install_scene_phases() && attach_hooks && g_scene_task_update_hook && g_task_resumed_hook
-        && g_task_dispatch_hook && g_task_draw_hook;
+        && g_task_dispatch_hook && g_task_draw_hook && g_task_closed_hook;
+}
+
+bool keeps_last_picture(std::uint64_t update)
+{
+    return g_closed_screens.keeps_last_picture(update);
 }
 
 }

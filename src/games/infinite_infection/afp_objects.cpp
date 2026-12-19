@@ -2,7 +2,7 @@
 
 #include "hook/game_module.h"
 
-#include "games/infinite_infection/afp_layout.h"
+#include "features/afp_layer_layout.h"
 
 #include <cstdint>
 
@@ -34,10 +34,10 @@ std::uintptr_t g_libafp = 0;
 class LayerScope {
 public:
     explicit LayerScope(std::uintptr_t object)
-        : m_stream(afp_layout::module::current_stream.get(g_libafp)),
-          m_layer(afp_layout::module::current_layer.get(g_libafp))
+        : m_stream(afp_layer_layout::module::current_stream.get(g_libafp)),
+          m_layer(afp_layer_layout::module::current_layer.get(g_libafp))
     {
-        g_enter_layer(afp_layout::object::layer_id.get(object));
+        g_enter_layer(afp_layer_layout::object::layer_id.get(object));
     }
     LayerScope(const LayerScope&) = delete;
     LayerScope& operator=(const LayerScope&) = delete;
@@ -45,8 +45,8 @@ public:
     LayerScope& operator=(LayerScope&&) = delete;
     ~LayerScope()
     {
-        afp_layout::module::export_flag.set(g_libafp, 0);
-        afp_layout::module::current_stream.set(g_libafp, m_stream);
+        afp_layer_layout::module::export_flag.set(g_libafp, 0);
+        afp_layer_layout::module::current_stream.set(g_libafp, m_stream);
         g_restore_layer(m_layer);
     }
 
@@ -66,7 +66,7 @@ std::uintptr_t object_of(int clip)
 
 int clip_of(std::uintptr_t object)
 {
-    return static_cast<int>(afp_layout::object::id.get(object));
+    return static_cast<int>(afp_layer_layout::object::id.get(object));
 }
 
 template <typename Fn> Fn code_at(std::uintptr_t base, const CodeSite& site)
@@ -79,19 +79,19 @@ template <typename Fn> Fn code_at(std::uintptr_t base, const CodeSite& site)
 bool install(HMODULE libafp)
 {
     const std::uintptr_t base = game::module_base(libafp);
-    if (!afp_layout::code::clip_lookup.matches(base) || !afp_layout::code::tag_character_id.matches(base)
-        || !afp_layout::code::set_play_work_character.matches(base)
-        || !afp_layout::code::update_draw_flags.matches(base) || !afp_layout::code::enter_layer.matches(base)
-        || !afp_layout::code::restore_layer.matches(base)) {
+    if (!afp_layer_layout::code::clip_lookup.matches(base) || !afp_layer_layout::code::tag_character_id.matches(base)
+        || !afp_layer_layout::code::set_play_work_character.matches(base)
+        || !afp_layer_layout::code::update_draw_flags.matches(base)
+        || !afp_layer_layout::code::enter_layer.matches(base) || !afp_layer_layout::code::restore_layer.matches(base)) {
         return false;
     }
     g_libafp = base;
-    g_enter_layer = code_at<LayerSwitch>(base, afp_layout::code::enter_layer);
-    g_restore_layer = code_at<LayerSwitch>(base, afp_layout::code::restore_layer);
-    g_lookup = code_at<ClipLookup>(base, afp_layout::code::clip_lookup);
-    g_tag_character_id = code_at<TagCharacterId>(base, afp_layout::code::tag_character_id);
-    g_set_play_work_character = code_at<ObjectStep>(base, afp_layout::code::set_play_work_character);
-    g_update_draw_flags = code_at<ObjectStep>(base, afp_layout::code::update_draw_flags);
+    g_enter_layer = code_at<LayerSwitch>(base, afp_layer_layout::code::enter_layer);
+    g_restore_layer = code_at<LayerSwitch>(base, afp_layer_layout::code::restore_layer);
+    g_lookup = code_at<ClipLookup>(base, afp_layer_layout::code::clip_lookup);
+    g_tag_character_id = code_at<TagCharacterId>(base, afp_layer_layout::code::tag_character_id);
+    g_set_play_work_character = code_at<ObjectStep>(base, afp_layer_layout::code::set_play_work_character);
+    g_update_draw_flags = code_at<ObjectStep>(base, afp_layer_layout::code::update_draw_flags);
     return true;
 }
 
@@ -106,7 +106,7 @@ std::optional<int> parent(int clip)
     if (object == 0) {
         return std::nullopt;
     }
-    const std::uintptr_t parent = afp_layout::object::parent.get(object);
+    const std::uintptr_t parent = afp_layer_layout::object::parent.get(object);
     if (parent == 0) {
         return std::nullopt;
     }
@@ -120,9 +120,10 @@ std::vector<int> timeline_children(int clip)
     if (object == 0) {
         return children;
     }
-    for (std::uintptr_t child = afp_layout::object::first_child.get(object); child != 0;
-        child = afp_layout::object::next.get(child)) {
-        if ((afp_layout::object::flags.get(child) & (afp_layout::object::dead | afp_layout::object::script_created))
+    for (std::uintptr_t child = afp_layer_layout::object::first_child.get(object); child != 0;
+        child = afp_layer_layout::object::next.get(child)) {
+        if ((afp_layer_layout::object::flags.get(child)
+                & (afp_layer_layout::object::dead | afp_layer_layout::object::script_created))
             == 0) {
             children.push_back(clip_of(child));
         }
@@ -136,7 +137,7 @@ std::optional<int> character_of(int clip)
     if (object == 0) {
         return std::nullopt;
     }
-    const std::uintptr_t tag = afp_layout::object::character.get(object);
+    const std::uintptr_t tag = afp_layer_layout::object::character.get(object);
     if (tag == 0) {
         return std::nullopt;
     }
@@ -151,11 +152,11 @@ bool show_character_of(int clip, int source)
 {
     const std::uintptr_t object = object_of(clip);
     const std::uintptr_t source_object = object_of(source);
-    if (object == 0 || source_object == 0 || afp_layout::object::first_child.get(object) != 0) {
+    if (object == 0 || source_object == 0 || afp_layer_layout::object::first_child.get(object) != 0) {
         return false;
     }
     const LayerScope scope(object);
-    afp_layout::object::character.set(object, afp_layout::object::character.get(source_object));
+    afp_layer_layout::object::character.set(object, afp_layer_layout::object::character.get(source_object));
     g_set_play_work_character(object);
     g_update_draw_flags(object);
     return true;

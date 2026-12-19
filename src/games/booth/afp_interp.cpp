@@ -1,20 +1,17 @@
 #include "games/booth/afp_interp.h"
 
-#include "hook/game_module.h"
-
-#include "core/afp_timeline.h"
-#include "features/afp_frame_passes.h"
+#include "core/afp_clip_params.h"
+#include "core/written_colors.h"
+#include "features/afp_halfway.h"
+#include "features/afp_pose_reads.h"
 #include "games/booth/afp_layout.h"
 #include "games/booth/frame_loop.h"
+#include "hook/game_module.h"
 
 #include <safetyhook.hpp>
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace dilemma::booth::afp_interp {
@@ -23,46 +20,25 @@ namespace {
 
 using namespace afp_layout;
 
-struct LayerState {
-    afp_timeline::LayerTracks timeline;
-    bool stepped_by_game = false;
-    float step_alpha = 1.0f;
-};
-
 struct Swapped {
     std::uintptr_t obj;
     afp_pose::Pose live;
-    afp_pose::Pose target;
     std::uintptr_t color_pointer;
-    float fov;
 };
 
-struct OpenStep {
-    std::uintptr_t clip;
-    std::uintptr_t layer;
-    int from;
-    GameStep step;
-};
-
-std::unordered_map<std::uintptr_t, LayerState> g_layers;
-std::unordered_map<std::uint32_t, std::uintptr_t> g_layer_by_id;
-afp_timeline::LayerTracks* g_advancing = nullptr;
-std::optional<GameStep> g_armed_step;
-std::optional<OpenStep> g_open_step;
+std::optional<afp_halfway::HalfwayPoses> g_poses;
+std::vector<Swapped> g_swapped;
 std::vector<afp_pose::ColorTransform> g_color_blocks;
-afp_frame_passes::FramePasses g_frame_passes;
-
-safetyhook::InlineHook g_advance_hook;
+WrittenColors g_written_colors;
 safetyhook::InlineHook g_draw_hook;
 safetyhook::InlineHook g_init_hook;
-safetyhook::InlineHook g_goto_hook;
-safetyhook::InlineHook g_set_frame_hook;
-safetyhook::MidHook g_layer_clear_hook;
+safetyhook::MidHook g_clip_write_hook;
+
+constexpr std::uintptr_t written_mode_on_stack = 0x20;
 
 afp_pose::Pose read_pose(std::uintptr_t obj)
 {
     afp_pose::Pose pose;
-    pose.character = object::character.get(obj);
     pose.depth = object::depth.get(obj);
     pose.matrix = object::matrix.get(obj);
     pose.anchor = object::anchor.get(obj);
@@ -74,10 +50,6 @@ afp_pose::Pose read_pose(std::uintptr_t obj)
         pose.has_color = true;
         pose.color = read<afp_pose::ColorTransform>(color);
     }
-    if (const std::uintptr_t camera = object::camera.get(obj)) {
-        pose.has_camera = true;
-        pose.camera = camera::fields.get(camera);
-    }
     return pose;
 }
 
@@ -88,74 +60,6 @@ void write_geometry(std::uintptr_t obj, const afp_pose::Pose& pose)
     if (pose.has_matrix3d) {
         write(object::matrix3d.get(obj), pose.matrix3d);
     }
-    if (pose.has_camera) {
-        camera::fields.set(object::camera.get(obj), pose.camera);
-    }
-}
-
-bool script_controlled(std::uintptr_t obj)
-{
-    return (object::flags.get(obj) & object::script_controlled) != 0;
-}
-
-template <typename Visit> void for_each_object(std::uintptr_t first, Visit& visit)
-{
-    for (std::uintptr_t obj = first; obj != 0; obj = object::next.get(obj)) {
-        if ((object::flags.get(obj) & object::dead) != 0) {
-            continue;
-        }
-        visit(obj);
-        for_each_object(object::first_child.get(obj), visit);
-    }
-}
-
-template <typename Visit> void for_each_layer_object(std::uintptr_t layer, Visit visit)
-{
-    for_each_object(layer::root_clip.get(layer), visit);
-}
-
-std::vector<afp_timeline::Sample> samples(std::uintptr_t layer)
-{
-    std::vector<afp_timeline::Sample> samples;
-    for_each_layer_object(layer, [&](std::uintptr_t obj) {
-        samples.push_back({obj, object::parent.get(obj), script_controlled(obj), read_pose(obj)});
-    });
-    return samples;
-}
-
-afp_timeline::LayerTiming timing(std::uintptr_t layer)
-{
-    return {layer::fps.get(layer), layer::speed.get(layer), (layer::attributes.get(layer) & layer::frozen) != 0,
-        layer::accumulator.get(layer)};
-}
-
-int __cdecl hooked_advance(std::uintptr_t layer, float dt)
-{
-    if (layer == 0) {
-        return g_advance_hook.ccall<int>(layer, dt);
-    }
-    g_layer_by_id[layer::id.get(layer)] = layer;
-    const afp_frame_passes::PassAdvance pass
-        = g_frame_passes.plan({.layer = layer, .timing = timing(layer), .dt = dt, .update = frame_loop::updates()});
-    layer::accumulator.set(layer, pass.accumulator);
-    afp_timeline::LayerTracks& tracks = g_layers[layer].timeline;
-    tracks.begin_advance(samples(layer));
-    afp_timeline::LayerTracks* outer = g_advancing;
-    g_advancing = &tracks;
-    const int result = g_advance_hook.ccall<int>(layer, pass.dt);
-    g_frame_passes.advanced(layer, layer::accumulator.get(layer));
-    g_advancing = outer;
-    const int steps = afp_timeline::frame_steps(timing(layer), pass.dt, pass.accumulator);
-    tracks.end_advance(steps, samples(layer));
-    if (steps != 0) {
-        g_layers[layer].stepped_by_game = false;
-    }
-    return result;
-}
-
-std::optional<afp_pose::Pose> object_target(const LayerState& state, std::uintptr_t obj, float alpha)
-{
-    return state.timeline.draw_pose(obj, read_pose(obj), alpha);
 }
 
 std::uintptr_t color_block(const afp_pose::ColorTransform& color)
@@ -164,166 +68,114 @@ std::uintptr_t color_block(const afp_pose::ColorTransform& color)
     return address_of(g_color_blocks.back().data());
 }
 
-std::vector<Swapped> objects_to_swap(std::uintptr_t layer)
+void on_clip_write(safetyhook::Context& ctx)
 {
-    const LayerState& state = g_layers[layer];
-    const float alpha = state.stepped_by_game ? state.step_alpha : afp_timeline::alpha(timing(layer));
-    std::vector<Swapped> swapped;
-    for_each_layer_object(layer, [&](std::uintptr_t obj) {
-        if (auto target = object_target(state, obj, alpha)) {
-            const std::uintptr_t camera = object::camera.get(obj);
-            swapped.push_back(
-                {obj, read_pose(obj), *target, object::color.get(obj), camera != 0 ? camera::fov.get(camera) : 0.0f});
-        }
-    });
-    return swapped;
+    if (afp_clip_params::writes_color(read<std::uint32_t>(ctx.esp + written_mode_on_stack))) {
+        g_written_colors.written(ctx.edi, std::nullopt);
+    }
 }
 
-void show_targets(const std::vector<Swapped>& swapped)
+WrittenColors::Choice written_color(std::uintptr_t obj, PoseUse use)
 {
+    return g_written_colors.choose(obj, use);
+}
+
+void show_objects(const std::vector<afp_halfway::ObjectTarget>& targets)
+{
+    g_swapped.clear();
     g_color_blocks.clear();
-    g_color_blocks.reserve(swapped.size() + 1);
-    for (const Swapped& entry : swapped) {
-        write_geometry(entry.obj, entry.target);
-        if (entry.target.has_color) {
-            object::color.set(entry.obj, color_block(entry.target.color));
-        }
-        if (entry.target.has_camera) {
-            camera::fov.set(object::camera.get(entry.obj), afp_pose::camera_fov(entry.target.camera));
+    g_color_blocks.reserve(targets.size());
+    for (const afp_halfway::ObjectTarget& target : targets) {
+        g_swapped.push_back({target.object, read_pose(target.object), object::color.get(target.object)});
+        write_geometry(target.object, target.pose);
+        if (target.pose.has_color) {
+            object::color.set(target.object, color_block(target.pose.color));
         }
     }
 }
 
-void restore_live(const std::vector<Swapped>& swapped)
+void restore_objects()
 {
-    for (const Swapped& entry : swapped) {
+    for (const Swapped& entry : g_swapped) {
         write_geometry(entry.obj, entry.live);
         object::color.set(entry.obj, entry.color_pointer);
-        if (entry.live.has_camera) {
-            camera::fov.set(object::camera.get(entry.obj), entry.fov);
-        }
     }
 }
+
+constexpr afp_halfway::Build build{
+    .object{.flags = object::flags,
+        .timeline = object::timeline,
+        .frame = object::frame,
+        .stream = object::stream,
+        .character = object::character,
+        .camera = object::camera,
+        .first_child = object::first_child,
+        .next = object::next},
+    .layer{.attributes = layer::attributes,
+        .flags = layer::flags,
+        .speed = layer::speed,
+        .fps = layer::fps,
+        .accumulator = layer::accumulator,
+        .root_clip = layer::root_clip},
+    .tags{.stream_data = code::stream_data,
+        .character_id = code::tag_character_id,
+        .sprite_tags = tags::of_sprite,
+        .stream_tags = tags::of_stream},
+    .read_pose = read_pose,
+    .written_color = written_color,
+    .show_objects = show_objects,
+    .restore_objects = restore_objects,
+};
 
 int __cdecl hooked_draw(std::uintptr_t layer)
 {
-    if (layer == 0) {
-        return g_draw_hook.ccall<int>(layer);
-    }
-    const std::vector<Swapped> swapped = objects_to_swap(layer);
-    show_targets(swapped);
+    afp_halfway::HalfwayPoses& poses = *g_poses;
+    const bool shown = poses.show(layer, frame_loop::updates(), PoseUse::shown_on_screen);
     const int result = g_draw_hook.ccall<int>(layer);
-    restore_live(swapped);
+    if (shown) {
+        poses.restore();
+    }
     return result;
-}
-
-std::uintptr_t first_stack_argument(const safetyhook::Context& ctx)
-{
-    return read<std::uintptr_t>(ctx.esp + 4);
-}
-
-void on_layer_clear(safetyhook::Context& ctx)
-{
-    const std::uintptr_t layer = first_stack_argument(ctx);
-    g_layers.erase(layer);
-    std::erase_if(g_layer_by_id, [layer](const auto& entry) { return entry.second == layer; });
 }
 
 int __cdecl hooked_init(std::uintptr_t obj)
 {
-    for (auto& [layer, state] : g_layers) {
-        state.timeline.forget(obj);
-    }
+    afp_halfway::HalfwayPoses& poses = *g_poses;
+    poses.object_created(obj);
     return g_init_hook.ccall<int>(obj);
 }
 
-void open_game_step(std::uintptr_t clip, const GameStep& step)
-{
-    const auto found = g_layer_by_id.find(object::layer_id.get(clip));
-    if (found == g_layer_by_id.end()) {
-        return;
-    }
-    LayerState& state = g_layers[found->second];
-    state.timeline.begin_advance(samples(found->second));
-    g_open_step = OpenStep{clip, found->second, object::frame.get(clip), step};
-    g_advancing = &state.timeline;
-}
-
-int __cdecl hooked_goto(std::uintptr_t clip, int frame)
-{
-    if (g_advancing != nullptr) {
-        g_advancing->mark_goto(clip, object::frame.get(clip), static_cast<std::uint16_t>(frame));
-    } else if (g_armed_step) {
-        const GameStep step = *g_armed_step;
-        g_armed_step.reset();
-        open_game_step(clip, step);
-    }
-    return g_goto_hook.ccall<int>(clip, frame);
-}
-
-int __cdecl hooked_set_frame(std::uintptr_t clip, int frame)
-{
-    if (g_advancing != nullptr) {
-        g_advancing->mark_jumped(clip);
-    }
-    return g_set_frame_hook.ccall<int>(clip, frame);
-}
-
-template <typename Fn> safetyhook::InlineHook detour(std::uintptr_t libafp, const CodeSite& site, Fn* destination)
-{
-    return game::inline_hook_address(site.address(libafp), destination);
-}
 }
 
 bool install(HMODULE libafp_module)
 {
     const std::uintptr_t libafp = game::module_base(libafp_module);
-    for (const CodeSite* site : {&code::layer_advance, &code::layer_draw_frame, &code::object_init,
-             &code::clip_goto_frame, &code::clip_set_frame_direct, &code::layer_clear}) {
-        if (!site->matches(libafp)) {
-            return false;
-        }
+    const afp_halfway::HalfwayPoses poses(build, libafp);
+    if (!poses.build_matches() || !code::layer_draw_frame.matches(libafp) || !code::object_init.matches(libafp)
+        || !code::clip_write.matches(libafp)) {
+        return false;
     }
-    g_init_hook = detour(libafp, code::object_init, &hooked_init);
-    g_goto_hook = detour(libafp, code::clip_goto_frame, &hooked_goto);
-    g_set_frame_hook = detour(libafp, code::clip_set_frame_direct, &hooked_set_frame);
-    g_advance_hook = detour(libafp, code::layer_advance, &hooked_advance);
-    g_draw_hook = detour(libafp, code::layer_draw_frame, &hooked_draw);
-    g_layer_clear_hook = game::mid_hook_address(code::layer_clear.address(libafp), on_layer_clear);
-    return true;
+    g_poses = poses;
+    g_init_hook = game::inline_hook_address(code::object_init.address(libafp), &hooked_init);
+    g_draw_hook = game::inline_hook_address(code::layer_draw_frame.address(libafp), &hooked_draw);
+    g_clip_write_hook = game::mid_hook_address(code::clip_write.address(libafp), on_clip_write);
+    return static_cast<bool>(g_init_hook) && static_cast<bool>(g_draw_hook) && static_cast<bool>(g_clip_write_hook)
+        && afp_pose_reads::install(libafp, code::pose_query, *g_poses, frame_loop::updates);
 }
 
-void expect_game_step(const GameStep& step)
+void frame_advanced(float dt)
 {
-    g_armed_step = step;
-}
-
-namespace {
-
-int frame_steps_between(int from, int to)
-{
-    if (to == from) {
-        return 0;
+    g_written_colors.start_frame();
+    if (g_poses) {
+        g_poses->frame_advanced(dt);
     }
-    return to == from + 1 ? 1 : -1;
 }
 
-}
-
-void finish_game_step()
+void layer_moved_by_game(std::uintptr_t root_clip, int steps)
 {
-    g_armed_step.reset();
-    if (!g_open_step) {
-        return;
+    if (g_poses) {
+        g_poses->layer_moved_by_game(root_clip, steps, frame_loop::updates());
     }
-    const OpenStep open = *g_open_step;
-    g_open_step.reset();
-    g_advancing = nullptr;
-    LayerState& state = g_layers[open.layer];
-    const int to = object::frame.get(open.clip);
-    state.timeline.end_advance(frame_steps_between(open.from, to), samples(open.layer));
-    state.stepped_by_game = true;
-    state.step_alpha = open.step.alpha;
 }
 
 }

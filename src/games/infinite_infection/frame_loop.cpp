@@ -1,6 +1,9 @@
 #include "games/infinite_infection/frame_loop.h"
 
 #include "core/tick_grid.h"
+#include "features/afp_frame_writes.h"
+#include "features/afp_layer_interp.h"
+#include "features/machine_handover.h"
 #include "games/infinite_infection/state_frames.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
@@ -61,7 +64,12 @@ int __cdecl hooked_afp_do_render(float dt, int mode, int flags)
     State& state = *g_state;
     const std::int64_t frequency = state.wait.frequency();
     state.grid.start_tick(QpcWait::now(), game_step_period(dt, frequency) / updates_per_game_step, frequency);
-    return g_afp_render_hook.ccall<int>(dt / updates_per_game_step, mode, flags);
+    if (!machine_handover::frame_start(state.updates)) {
+        return 0;
+    }
+    afp_frame_writes::start_frame();
+    afp_layer_interp::frame_advanced(dt);
+    return g_afp_render_hook.ccall<int>(dt, mode, flags);
 }
 
 void on_pass_start(safetyhook::Context&)

@@ -1,0 +1,92 @@
+#include "games/gravity_wars/second_poll.h"
+
+#include "core/saved_bytes.h"
+#include "core/song_halves.h"
+#include "games/gravity_wars/song_layout.h"
+#include "hook/game_module.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace dilemma::gravity_wars::second_poll {
+
+namespace {
+
+constexpr game::Global<std::uintptr_t> controller{0x3529584};
+constexpr game::Function<void(__thiscall*)(std::uintptr_t)> poll_controller{0x1C63C0};
+constexpr game::Function<void(__cdecl*)()> update_pads{0x123850};
+constexpr std::size_t pad_slots = 24;
+using Pads = std::array<std::uintptr_t, pad_slots>;
+constexpr game::Global<Pads> pads{0x8150148};
+constexpr game::Global<std::uint32_t> buttons_held{0x3174C8};
+constexpr std::uintptr_t service_state_rva = 0x317425;
+constexpr std::size_t service_state_size = 3;
+
+constexpr std::uintptr_t controller_readings = 0x10;
+constexpr std::size_t controller_readings_size = 0x59;
+constexpr std::uintptr_t controller_test_holds = 0x90;
+constexpr std::size_t controller_test_holds_size = 0x8;
+constexpr std::size_t knob_pad_size = 0x2C;
+constexpr std::uint32_t note_buttons = 0x3F;
+
+struct Undo {
+    SavedBytes<controller_readings_size> readings;
+    SavedBytes<controller_test_holds_size> test_holds;
+    SavedBytes<service_state_size> service;
+    SavedBytes<knob_pad_size> left_pad;
+    SavedBytes<knob_pad_size> right_pad;
+};
+
+Undo g_undo;
+
+void save_for_next_poll(std::uintptr_t play)
+{
+    g_undo.readings.save(controller.get() + controller_readings);
+    g_undo.test_holds.save(controller.get() + controller_test_holds);
+    g_undo.service.save(game::address(service_state_rva));
+    g_undo.left_pad.save(song_layout::play::left_pad.get(play));
+    g_undo.right_pad.save(song_layout::play::right_pad.get(play));
+}
+
+void update_song_pads(std::uintptr_t play)
+{
+    const Pads all = pads.get();
+    const std::array song_pads{song_layout::play::left_pad.get(play), song_layout::play::right_pad.get(play),
+        song_layout::play::buttons.get(play)};
+    Pads only_song{};
+    std::ranges::copy_if(
+        all, only_song.begin(), [&song_pads](std::uintptr_t pad) { return std::ranges::contains(song_pads, pad); });
+    pads.set(only_song);
+    update_pads.get()();
+    pads.set(all);
+}
+
+}
+
+Edges read_inputs(std::uintptr_t play)
+{
+    const std::uintptr_t buttons = song_layout::play::buttons.get(play);
+    const std::uint32_t global_held = buttons_held.get();
+    const std::uint32_t pad_held = song_layout::buttons::held.get(buttons);
+    save_for_next_poll(play);
+    poll_controller.get()(controller.get());
+    update_song_pads(play);
+    buttons_held.set(song_halves::held_after_second_poll(global_held, buttons_held.get()));
+    song_layout::buttons::held.set(
+        buttons, song_halves::held_after_second_poll(pad_held, song_layout::buttons::held.get(buttons)));
+    return {.pressed = song_layout::buttons::pressed.get(buttons) & note_buttons,
+        .released = song_layout::buttons::released.get(buttons) & note_buttons};
+}
+
+void undo_before_next_poll()
+{
+    g_undo.readings.restore();
+    g_undo.test_holds.restore();
+    g_undo.service.restore();
+    g_undo.left_pad.restore();
+    g_undo.right_pad.restore();
+}
+
+}

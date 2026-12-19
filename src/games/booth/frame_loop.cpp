@@ -1,8 +1,11 @@
 #include "games/booth/frame_loop.h"
 
 #include "core/tick_grid.h"
+#include "features/machine_handover.h"
+#include "games/booth/afp_interp.h"
 #include "games/booth/frame_pools.h"
 #include "games/booth/game_layout.h"
+#include "games/booth/scene_base.h"
 #include "games/booth/state_frames.h"
 #include "hook/game_log.h"
 #include "hook/qpc_wait.h"
@@ -23,6 +26,7 @@ using namespace layout;
 
 constexpr CodeSite pass_start{0x1BCB, {0xE8, 0xF0, 0xBF, 0x07, 0x00}};
 constexpr CodeSite afp_render_call{0x1C71, {0xFF, 0x15, 0x00, 0x25, 0x0C}};
+constexpr std::uintptr_t after_afp_render_call = 0x1C77;
 constexpr CodeSite render_call{0x1D0B, {0xE8, 0x80, 0x00, 0x00, 0x00}};
 constexpr CodeSite after_render{0x1D10, {0xF6, 0x05, 0x5C, 0x81, 0x10}};
 constexpr CodeSite scene_transitions{0x1E95, {0xE8, 0xE6, 0x8D, 0x07, 0x00}};
@@ -86,12 +90,16 @@ void on_afp_render_call(safetyhook::Context& ctx)
     const bool gameplay = in_gameplay();
     const auto game_dt = read<float>(ctx.esp);
     const std::int64_t game_step = game_step_period(gameplay, game_dt, state.wait.frequency());
-    write(ctx.esp, game_dt / updates_per_game_step);
     state.grid.start_tick(QpcWait::now(), game_step / updates_per_game_step, state.wait.frequency());
     state.tick_started = true;
     if (!state.reported_install) {
         state.reported_install = true;
         game_log::write(std::format("afp interpolation installed: {}", state.afp_interpolation ? 1 : 0));
+    }
+    if (machine_handover::frame_start(state.updates)) {
+        afp_interp::frame_advanced(game_dt);
+    } else {
+        ctx.eip = game::address(after_afp_render_call);
     }
 }
 
@@ -142,14 +150,23 @@ void on_limiter_wait(safetyhook::Context& ctx)
     ctx.eip = game::address(limiter_wait_skip);
 }
 
+bool skips_present(const State& state)
+{
+    const bool shown_for_the_whole_frame = scene_base::keeps_last_picture(state.updates + 1);
+    return !shown_for_the_whole_frame && state.grid.too_late_to_present(QpcWait::now());
+}
+
 void on_before_present(safetyhook::Context& ctx)
 {
-    const TickGrid& grid = g_state->grid;
-    if (grid.too_late_to_present(QpcWait::now())) {
+    const State& state = *g_state;
+    if (skips_present(state)) {
         ctx.eip = game::address(present_skip);
         return;
     }
-    g_state->wait.until(grid.display_time());
+    state.wait.until(state.grid.display_time());
+    if (scene_base::keeps_last_picture(state.updates)) {
+        ctx.eip = game::address(present_skip);
+    }
 }
 
 }

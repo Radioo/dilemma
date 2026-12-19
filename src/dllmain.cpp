@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "games/booth/install.h"
+#include "games/gravity_wars/install.h"
 #include "games/infinite_infection/install.h"
 #include "hook/build.h"
 #include "hook/game_module.h"
@@ -41,6 +42,9 @@ void install(HMODULE self, HMODULE game_module)
         break;
     case Build::infinite_infection:
         infinite_infection::install(config);
+        break;
+    case Build::gravity_wars:
+        gravity_wars::install(config);
         break;
     }
 }

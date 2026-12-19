@@ -2,14 +2,12 @@
 
 #include <windows.h>
 
+#include <cstdint>
+
 namespace dilemma::booth::afp_interp {
 
-struct GameStep {
-    float alpha = 1.0f;
-};
-
 bool install(HMODULE libafp_module);
-void expect_game_step(const GameStep& step);
-void finish_game_step();
+void frame_advanced(float dt);
+void layer_moved_by_game(std::uintptr_t root_clip, int steps);
 
 }

@@ -16,6 +16,10 @@ using Matrix3d = std::array<float, matrix3d_size>;
 using ColorTransform = std::array<float, color_size>;
 using Camera = std::array<float, camera_size>;
 
+inline constexpr Matrix3d identity_matrix{
+    1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+inline constexpr ColorTransform identity_color{1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+
 struct Pose {
     std::uint32_t character = 0;
     std::int32_t depth = 0;
@@ -23,17 +27,16 @@ struct Pose {
     std::array<float, 2> anchor{};
     float anchor_z = 0.0f;
     bool has_matrix3d = false;
+    bool only_matrix3d = false;
     Matrix3d matrix3d{};
     bool has_color = false;
     ColorTransform color{};
-    bool has_camera = false;
-    Camera camera{};
 
     bool operator==(const Pose&) const = default;
 };
 
-[[nodiscard]] bool interpolable(const Pose& from, const Pose& to);
 [[nodiscard]] Pose lerp(const Pose& from, const Pose& to, float t);
+[[nodiscard]] Camera lerp(const Camera& from, const Camera& to, float t);
 [[nodiscard]] float camera_fov(const Camera& camera);
 
 }

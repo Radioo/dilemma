@@ -10,8 +10,8 @@
 #include "features/release_screen.h"
 #include "games/booth/afp_interp.h"
 #include "games/booth/afp_objects.h"
-#include "games/booth/afp_rate.h"
 #include "games/booth/audio.h"
+#include "games/booth/console_fade.h"
 #include "games/booth/fast_slow.h"
 #include "games/booth/frame_loop.h"
 #include "games/booth/game_layout.h"
@@ -50,6 +50,7 @@ namespace {
 constexpr boot_version_row::Layout boot_version_row_sites{
     .rows_start{0x207C5, {0x83, 0xC4, 0x24, 0x33, 0xED}},
     .print_colored{0x75940, {0x81, 0xEC, 0x0C, 0x02, 0x00}},
+    .game_rows = 5,
 };
 
 constexpr release_screen::Layout release_screen_sites{
@@ -90,6 +91,16 @@ void install_music_select_holds()
     }
 }
 
+void install_result_holds()
+{
+    if (!result_steps::install()) {
+        game_log::write("fps: unknown build, the result screen moves on half a frame early");
+    }
+    if (!console_fade::install()) {
+        game_log::write("fps: unknown build, the result screen's console ends up slightly dark");
+    }
+}
+
 void install_light_patterns()
 {
     if (!light_patterns::install(light_pattern_sites, frame_loop::updates)) {
@@ -108,9 +119,7 @@ void install_step_holds()
     if (!pin_digits::install(pin_digit_sites, frame_loop::updates)) {
         game_log::write("fps: unknown build, the PIN screen sees a typed digit half a frame early");
     }
-    if (!result_steps::install()) {
-        game_log::write("fps: unknown build, the result screen moves on half a frame early");
-    }
+    install_result_holds();
     install_music_select_holds();
     if (!screen_done::install()) {
         game_log::write("fps: unknown build, the music select and game screens finish half a frame early");
@@ -154,9 +163,6 @@ void install_frame_rate()
     menu_rate::install();
     install_light_patterns();
     install_step_holds();
-    if (!afp_rate::install(libafp)) {
-        game_log::write("fps: unknown libafp build, new AFP clips are not held for their first frame");
-    }
 }
 
 void install_input()

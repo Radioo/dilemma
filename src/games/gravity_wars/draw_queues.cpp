@@ -1,0 +1,221 @@
+#include "games/gravity_wars/draw_queues.h"
+
+#include "core/memory.h"
+#include "hook/game_module.h"
+
+#include <safetyhook.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace dilemma::gravity_wars::draw_queues {
+
+namespace {
+
+using SetVisible = void(__thiscall*)(std::uintptr_t layer, int visible);
+
+namespace sprites {
+constexpr std::uintptr_t pool = 0x828C258;
+constexpr game::Global<std::uint32_t> used{pool + 0x448004};
+constexpr std::uintptr_t slots = pool + 0x224004;
+constexpr std::uintptr_t slot_size = 0x224;
+constexpr Field<SetVisible> set_visible{0x10};
+}
+
+namespace glyphs {
+constexpr std::size_t priorities = 101;
+using Nodes = std::array<std::uint32_t, priorities>;
+using Words = std::array<std::uint16_t, priorities>;
+constexpr game::Global<std::uint32_t> count{0x81AFA44};
+constexpr game::Global<std::uintptr_t> first_nodes{0x81AFA38};
+constexpr game::Global<std::uintptr_t> last_nodes{0x81AFA3C};
+constexpr game::Global<std::uintptr_t> next_nodes{0x81AFA40};
+constexpr game::Global<std::uintptr_t> words{0x81AE880};
+}
+
+namespace text {
+constexpr std::size_t most_callbacks = 256;
+constexpr game::Global<std::uintptr_t> callbacks{0x30C344};
+constexpr game::Global<std::uint32_t> callback_count{0x30C340};
+constexpr std::uintptr_t callback_size = 24;
+constexpr Field<std::uintptr_t> callback_font{0};
+constexpr Field<std::uintptr_t> callback_after_display{8};
+constexpr CodeSite clear_font{0x1A7C80, {0x8B, 0x44, 0x24, 0x04, 0xE9}};
+constexpr std::uintptr_t clear_font_return = 0x1A7790;
+constexpr CodeSite remove_node{0x1A93B0, {0x8B, 0x42, 0x08, 0x53, 0x55}};
+constexpr Field<std::uint32_t> vertices{0x13C};
+constexpr std::uintptr_t lists = 0x148;
+constexpr Field<std::uintptr_t> nodes{lists + 0x8};
+constexpr Field<std::int32_t> first_list{lists + 0xC};
+constexpr Field<std::int32_t> list_count{lists + 0x20};
+constexpr std::uintptr_t node_size = 16;
+constexpr Field<std::int32_t> next_node{0};
+constexpr Field<std::uintptr_t> node_line{12};
+constexpr Field<std::uint32_t> line_first_vertex{68};
+}
+
+struct FontMark {
+    std::uintptr_t font;
+    std::uint32_t vertices;
+};
+
+struct Mark {
+    std::uint32_t sprites = 0;
+    std::uint32_t clip_lookups = 0;
+    std::uint32_t glyphs = 0;
+    glyphs::Nodes first_nodes{};
+    glyphs::Nodes last_nodes{};
+    glyphs::Words words{};
+    std::array<FontMark, text::most_callbacks> fonts{};
+    std::size_t font_count = 0;
+};
+
+constexpr game::Global<std::uint32_t> clip_lookups{0x86EC2F8 + 0x82000};
+constexpr game::Function<void(__cdecl*)(std::uintptr_t)> clear_font{text::clear_font.rva};
+constexpr game::Function<int(__fastcall*)(int, std::uintptr_t, std::int32_t)> remove_node{text::remove_node.rva};
+
+Mark g_mark;
+bool g_text_kept = false;
+safetyhook::MidHook g_clear_font_hook;
+
+void on_clear_font(safetyhook::Context& ctx)
+{
+    if (g_text_kept) {
+        ctx.eip = game::address(text::clear_font_return);
+    }
+}
+
+template <typename Visit> void for_each_font(Visit visit)
+{
+    const std::uintptr_t callbacks = text::callbacks.get();
+    const std::uintptr_t clears = game::address(text::clear_font.rva);
+    for (std::uint32_t i = 0; i < text::callback_count.get(); ++i) {
+        const std::uintptr_t callback = callbacks + i * text::callback_size;
+        if (text::callback_after_display.get(callback) == clears) {
+            visit(text::callback_font.get(callback));
+        }
+    }
+}
+
+void mark_fonts()
+{
+    g_mark.font_count = 0;
+    for_each_font([](std::uintptr_t font) {
+        if (g_mark.font_count < g_mark.fonts.size()) {
+            g_mark.fonts[g_mark.font_count] = {.font = font, .vertices = text::vertices.get(font)};
+            ++g_mark.font_count;
+        }
+    });
+}
+
+std::uintptr_t node_at(std::uintptr_t font, std::int32_t node)
+{
+    return text::nodes.get(font) + static_cast<std::uintptr_t>(node) * text::node_size;
+}
+
+template <typename Matches>
+void remove_lines_of_list(std::uintptr_t font, std::int32_t list_head, const Matches& matches)
+{
+    std::int32_t node = text::next_node.get(node_at(font, list_head));
+    while (node > 0 && node < text::first_list.get(font)) {
+        const std::uintptr_t entry = node_at(font, node);
+        const std::int32_t next = text::next_node.get(entry);
+        if (matches(text::line_first_vertex.get(text::node_line.get(entry)))) {
+            remove_node.get()(0, font + text::lists, node);
+        }
+        node = next;
+    }
+}
+
+template <typename Matches> void remove_lines(std::uintptr_t font, const Matches& matches)
+{
+    const std::int32_t first_list = text::first_list.get(font);
+    for (std::int32_t list = 0; list < text::list_count.get(font); ++list) {
+        remove_lines_of_list(font, first_list + list, matches);
+    }
+}
+
+void rewind_fonts()
+{
+    for (std::size_t i = 0; i < g_mark.font_count; ++i) {
+        const FontMark& mark = g_mark.fonts[i];
+        remove_lines(mark.font, [&mark](std::uint32_t first_vertex) { return first_vertex >= mark.vertices; });
+        text::vertices.set(mark.font, mark.vertices);
+    }
+}
+
+void rewind_sprites()
+{
+    for (std::uint32_t i = g_mark.sprites; i < sprites::used.get(); ++i) {
+        const std::uintptr_t slot = game::address(sprites::slots) + i * sprites::slot_size;
+        sprites::set_visible.get(read<std::uintptr_t>(slot))(slot, 0);
+    }
+    sprites::used.set(g_mark.sprites);
+}
+
+void rewind_glyphs()
+{
+    glyphs::count.set(g_mark.glyphs);
+    write(glyphs::first_nodes.get(), g_mark.first_nodes);
+    write(glyphs::last_nodes.get(), g_mark.last_nodes);
+    write(glyphs::words.get(), g_mark.words);
+    for (const std::uint32_t last : g_mark.last_nodes) {
+        if (last != 0) {
+            write(glyphs::next_nodes.get() + last * sizeof(last), std::uint32_t{0});
+        }
+    }
+}
+
+}
+
+bool install()
+{
+    if (!game::matches(text::clear_font) || !game::matches(text::remove_node)) {
+        return false;
+    }
+    g_clear_font_hook = game::mid_hook_at(text::clear_font, on_clear_font);
+    return static_cast<bool>(g_clear_font_hook);
+}
+
+void mark_before_draws()
+{
+    g_text_kept = true;
+    g_mark.sprites = sprites::used.get();
+    g_mark.clip_lookups = clip_lookups.get();
+    g_mark.glyphs = glyphs::count.get();
+    g_mark.first_nodes = read<glyphs::Nodes>(glyphs::first_nodes.get());
+    g_mark.last_nodes = read<glyphs::Nodes>(glyphs::last_nodes.get());
+    g_mark.words = read<glyphs::Words>(glyphs::words.get());
+    mark_fonts();
+}
+
+void frame_displayed()
+{
+    g_text_kept = false;
+}
+
+void rewind_to_mark()
+{
+    rewind_sprites();
+    rewind_glyphs();
+    rewind_fonts();
+    clip_lookups.set(g_mark.clip_lookups);
+}
+
+void clear_text()
+{
+    for_each_font([](std::uintptr_t font) { clear_font.get()(font); });
+}
+
+void remove_text(std::uintptr_t font, std::uint32_t first_vertex)
+{
+    remove_lines(font, [first_vertex](std::uint32_t line) { return line == first_vertex; });
+}
+
+std::uint32_t text_vertices(std::uintptr_t font)
+{
+    return text::vertices.get(font);
+}
+
+}

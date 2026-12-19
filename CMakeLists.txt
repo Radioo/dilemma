@@ -24,8 +24,15 @@ target_compile_options(asio_host PRIVATE /W0)
 
 add_library(dilemma_core STATIC
     src/core/afp_math.cpp
+    src/core/afp_frame_tags.cpp
     src/core/afp_pose.cpp
-    src/core/afp_timeline.cpp
+    src/core/afp_clip_params.cpp
+    src/core/afp_clip_steps.cpp
+    src/core/clip_follow.cpp
+    src/core/vertex_colors.cpp
+    src/core/written_colors.cpp
+    src/core/used_draws.cpp
+    src/core/approach.cpp
     src/core/asio_output.cpp
     src/core/carried_request.cpp
     src/core/config.cpp
@@ -36,6 +43,8 @@ add_library(dilemma_core STATIC
     src/core/dsound_emu.cpp
     src/core/keypad_presses.cpp
     src/core/knob_filter.cpp
+    src/core/glide.cpp
+    src/core/menu_poses.cpp
     src/core/glyph_line.cpp
     src/core/https_get.cpp
     src/core/lobby_songs.cpp
@@ -51,9 +60,14 @@ add_library(dilemma_core STATIC
     src/core/release_version.cpp
     src/core/rtti.cpp
     src/core/song_clock.cpp
+    src/core/song_halves.cpp
     src/core/tick_grid.cpp
     src/features/afp_clips.cpp
-    src/features/afp_frame_passes.cpp
+    src/features/afp_halfway.cpp
+    src/features/afp_layer_interp.cpp
+    src/features/afp_pose_reads.cpp
+    src/features/afp_layers.cpp
+    src/features/afp_frame_writes.cpp
     src/features/amp_volume.cpp
     src/features/boot_version_row.cpp
     src/features/fast_slow_indicator.cpp
@@ -79,12 +93,13 @@ add_library(dilemma_core STATIC
     src/features/demo_end.cpp
     src/features/song_tick_clock.cpp
     src/features/step_holds.cpp
+    src/features/closed_screens.cpp
     src/features/task_attaches.cpp
     src/features/tick_units.cpp
     src/games/booth/afp_interp.cpp
     src/games/booth/afp_objects.cpp
-    src/games/booth/afp_rate.cpp
     src/games/booth/audio.cpp
+    src/games/booth/console_fade.cpp
     src/games/booth/fast_slow.cpp
     src/games/booth/frame_loop.cpp
     src/games/booth/frame_pools.cpp
@@ -112,7 +127,26 @@ add_library(dilemma_core STATIC
     src/games/booth/state_frames.cpp
     src/games/booth/state_holds.cpp
     src/games/booth/status_reads.cpp
-    src/games/infinite_infection/afp_interp.cpp
+    src/games/gravity_wars/clip_followers.cpp
+    src/games/gravity_wars/clip_placing_steps.cpp
+    src/games/gravity_wars/song_monitor.cpp
+    src/games/gravity_wars/draw_queues.cpp
+    src/games/gravity_wars/drawn_once.cpp
+    src/games/gravity_wars/early_presses.cpp
+    src/games/gravity_wars/frame_loop.cpp
+    src/games/gravity_wars/halfway_placements.cpp
+    src/games/gravity_wars/information_rows.cpp
+    src/games/gravity_wars/map_pages.cpp
+    src/games/gravity_wars/map_picture.cpp
+    src/games/gravity_wars/install.cpp
+    src/games/gravity_wars/lane_halfway.cpp
+    src/games/gravity_wars/menu_motion.cpp
+    src/games/gravity_wars/menu_motions.cpp
+    src/games/gravity_wars/menu_replay_holds.cpp
+    src/games/gravity_wars/screen_changes.cpp
+    src/games/gravity_wars/second_poll.cpp
+    src/games/gravity_wars/second_song_update.cpp
+    src/games/gravity_wars/second_update.cpp
     src/games/infinite_infection/afp_objects.cpp
     src/games/infinite_infection/audio.cpp
     src/games/infinite_infection/fast_slow.cpp
@@ -178,7 +212,16 @@ enable_testing()
 add_executable(dilemma_tests
     tests/afp_math_test.cpp
     tests/afp_pose_test.cpp
-    tests/afp_frame_passes_test.cpp
+    tests/afp_clip_params_test.cpp
+    tests/clip_follow_test.cpp
+    tests/closed_screens_test.cpp
+    tests/vertex_colors_test.cpp
+    tests/written_colors_test.cpp
+    tests/used_draws_test.cpp
+    tests/afp_clip_steps_test.cpp
+    tests/afp_frame_tags_test.cpp
+    tests/support/afp_timeline.cpp
+    tests/approach_test.cpp
     tests/boundary_test.cpp
     tests/carried_request_test.cpp
     tests/config_test.cpp
@@ -190,6 +233,8 @@ add_executable(dilemma_tests
     tests/frame_start_reads_test.cpp
     tests/keypad_presses_test.cpp
     tests/knob_filter_test.cpp
+    tests/glide_test.cpp
+    tests/menu_poses_test.cpp
     tests/glyph_line_test.cpp
     tests/lobby_songs_test.cpp
     tests/machine_handover_test.cpp
@@ -213,9 +258,11 @@ add_executable(dilemma_tests
     tests/release_version_test.cpp
     tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
+    tests/song_halves_test.cpp
     tests/tick_grid_test.cpp
     tests/tick_units_test.cpp
 )
+target_include_directories(dilemma_tests PRIVATE tests)
 target_link_libraries(dilemma_tests PRIVATE dilemma_core Catch2::Catch2WithMain)
 include(Catch)
 catch_discover_tests(dilemma_tests DISCOVERY_MODE PRE_TEST)

@@ -2,13 +2,14 @@
 
 #include "dilemma_version.h"
 #include "features/afp_clips.h"
+#include "features/afp_frame_writes.h"
+#include "features/afp_layer_interp.h"
 #include "features/boot_version_row.h"
 #include "features/input_hold.h"
 #include "features/knob_input.h"
 #include "features/light_patterns.h"
 #include "features/pin_digits.h"
 #include "features/release_screen.h"
-#include "games/infinite_infection/afp_interp.h"
 #include "games/infinite_infection/afp_objects.h"
 #include "games/infinite_infection/audio.h"
 #include "games/infinite_infection/fast_slow.h"
@@ -61,6 +62,7 @@ constexpr input_hold::Layout input_hold_sites{
 constexpr boot_version_row::Layout boot_version_row_sites{
     .rows_start{0x534D5, {0xD9, 0xE8, 0xD9, 0x54, 0x24}},
     .print_colored{0xC9D80, {0x81, 0xEC, 0x0C, 0x02, 0x00}},
+    .game_rows = 5,
 };
 
 constexpr release_screen::Layout release_screen_sites{
@@ -100,7 +102,7 @@ void install_afp_parts(HMODULE libafp)
     if (!frame_cues::install(libafp)) {
         game_log::write("fps: unknown libafp build, AFP frame cues can fire twice");
     }
-    if (!afp_interp::install(libafp)) {
+    if (!afp_frame_writes::install(libafp) || !afp_layer_interp::install(libafp, frame_loop::updates)) {
         game_log::write("fps: unknown libafp build, AFP animations keep 60 fps poses");
     }
 }

@@ -18,6 +18,7 @@ struct KnownBuild {
 constexpr std::array known_builds{
     KnownBuild{0x517913B7, Build::booth},
     KnownBuild{0x543E7CCD, Build::infinite_infection},
+    KnownBuild{0x58365CD4, Build::gravity_wars},
 };
 
 std::uint32_t time_date_stamp(std::uintptr_t module)

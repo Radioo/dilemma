@@ -1,0 +1,47 @@
+#pragma once
+
+#include "core/afp_pose.h"
+
+#include <cstdint>
+#include <optional>
+#include <unordered_map>
+
+namespace dilemma {
+
+enum class PoseUse : std::uint8_t {
+    measured_by_game,
+    shown_on_screen,
+};
+
+class WrittenColors {
+public:
+    using PlacedColor = std::optional<afp_pose::ColorTransform>;
+
+    struct Choice {
+        std::optional<PlacedColor> from;
+        bool held = false;
+    };
+
+    void start_frame();
+    void start_drawing();
+    void start_second_update();
+    void written(std::uint32_t clip, const PlacedColor& before);
+    [[nodiscard]] Choice choose(std::uint32_t clip, PoseUse use) const;
+
+private:
+    enum class Phase : std::uint8_t {
+        moving,
+        drawing,
+        second_update,
+    };
+
+    struct Write {
+        bool held_when_measured = false;
+        std::optional<PlacedColor> before_drawing;
+    };
+
+    Phase m_phase = Phase::moving;
+    std::unordered_map<std::uint32_t, Write> m_writes;
+};
+
+}

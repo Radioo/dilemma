@@ -16,15 +16,14 @@ constexpr int separator_x = 350;
 constexpr int status_x = 360;
 constexpr int first_row_y = 100;
 constexpr int row_height = 20;
-constexpr int game_rows = 5;
-constexpr int version_row_y = first_row_y + game_rows * row_height;
 
 PrintColored g_print_colored = nullptr;
+int g_version_row_y = 0;
 safetyhook::MidHook g_rows_start;
 
 void print(int x, const Color& color, const char* text)
 {
-    g_print_colored(x, version_row_y, &color, "%s", text);
+    g_print_colored(x, g_version_row_y, &color, "%s", text);
 }
 
 void on_rows_start(safetyhook::Context&)
@@ -42,6 +41,7 @@ bool install(const Layout& layout)
         return false;
     }
     g_print_colored = function_at<PrintColored>(game::address(layout.print_colored.rva));
+    g_version_row_y = first_row_y + layout.game_rows * row_height;
     g_rows_start = game::mid_hook_at(layout.rows_start, on_rows_start);
     return static_cast<bool>(g_rows_start);
 }
