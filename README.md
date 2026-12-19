@@ -2,7 +2,9 @@
 
 dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
 
-It works only on SOUND VOLTEX BOOTH (`KFC:J:A:A:2013060300`).
+## Game support
+- SOUND VOLTEX BOOTH (`2013060300`)
+- SOUND VOLTEX II -infinite infection- (`2014102201`)
 
 ## Settings
 
