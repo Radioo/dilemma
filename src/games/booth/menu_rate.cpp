@@ -280,7 +280,7 @@ void on_wheel_knob_delta(safetyhook::Context& ctx)
     if (state < music_select_state::selecting || state > music_select_state::stepping_back) {
         return;
     }
-    const int ticks = accelerated_ticks(knob_input::menu_ticks(1, knob_input::TickSize::degrees30));
+    const int ticks = accelerated_ticks(knob_input::menu_ticks(1, TickSize::degrees30));
     g_wheel_steps = g_wheel_steps * ticks < 0 ? ticks : g_wheel_steps + ticks;
 }
 
@@ -314,7 +314,7 @@ void on_wheel_decision(safetyhook::Context& ctx)
         ctx.eip = game::address(next ? wheel_step_next : wheel_step_previous);
         return;
     }
-    const int difficulty_ticks = knob_input::menu_ticks(0, knob_input::TickSize::degrees45);
+    const int difficulty_ticks = knob_input::menu_ticks(0, TickSize::degrees45);
     const std::int32_t difficulty = cMusicSelect::difficulty.get(select);
     if (difficulty_ticks > 0 && difficulty < hardest_difficulty) {
         ctx.eip = game::address(difficulty_up);

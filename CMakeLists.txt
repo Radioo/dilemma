@@ -50,6 +50,7 @@ add_library(dilemma_core STATIC
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
     src/core/output_pairs.cpp
+    src/core/ring_view.cpp
     src/core/song_tick.cpp
     src/core/song_watch.cpp
     src/core/sort_dial.cpp
@@ -60,6 +61,8 @@ add_library(dilemma_core STATIC
     src/core/release_version.cpp
     src/core/rtti.cpp
     src/core/song_clock.cpp
+    src/core/offset_text.cpp
+    src/core/song_position.cpp
     src/core/song_halves.cpp
     src/core/tick_grid.cpp
     src/features/afp_clips.cpp
@@ -69,6 +72,7 @@ add_library(dilemma_core STATIC
     src/features/afp_layers.cpp
     src/features/afp_frame_writes.cpp
     src/features/amp_volume.cpp
+    src/features/asio_device.cpp
     src/features/boot_version_row.cpp
     src/features/fast_slow_indicator.cpp
     src/features/freed_blocks.cpp
@@ -127,6 +131,7 @@ add_library(dilemma_core STATIC
     src/games/booth/state_frames.cpp
     src/games/booth/state_holds.cpp
     src/games/booth/status_reads.cpp
+    src/games/gravity_wars/audio.cpp
     src/games/gravity_wars/clip_followers.cpp
     src/games/gravity_wars/clip_placing_steps.cpp
     src/games/gravity_wars/song_monitor.cpp
@@ -135,20 +140,24 @@ add_library(dilemma_core STATIC
     src/games/gravity_wars/early_presses.cpp
     src/games/gravity_wars/frame_loop.cpp
     src/games/gravity_wars/halfway_placements.cpp
+    src/games/gravity_wars/hi_speed_limit.cpp
     src/games/gravity_wars/information_rows.cpp
     src/games/gravity_wars/map_pages.cpp
     src/games/gravity_wars/map_picture.cpp
     src/games/gravity_wars/install.cpp
+    src/games/gravity_wars/lobby_jump.cpp
     src/games/gravity_wars/lane_halfway.cpp
     src/games/gravity_wars/menu_motion.cpp
     src/games/gravity_wars/menu_motions.cpp
     src/games/gravity_wars/menu_replay_holds.cpp
+    src/games/gravity_wars/offset_readouts.cpp
+    src/games/gravity_wars/play_offsets.cpp
+    src/games/gravity_wars/saved_offsets.cpp
     src/games/gravity_wars/screen_changes.cpp
     src/games/gravity_wars/second_poll.cpp
     src/games/gravity_wars/second_song_update.cpp
     src/games/gravity_wars/second_update.cpp
     src/games/infinite_infection/afp_objects.cpp
-    src/games/infinite_infection/audio.cpp
     src/games/infinite_infection/fast_slow.cpp
     src/games/infinite_infection/frame_cues.cpp
     src/games/infinite_infection/frame_loop.cpp
@@ -239,6 +248,7 @@ add_executable(dilemma_tests
     tests/lobby_songs_test.cpp
     tests/machine_handover_test.cpp
     tests/machine_hold_test.cpp
+    tests/ring_view_test.cpp
     tests/song_tick_test.cpp
     tests/song_watch_test.cpp
     tests/sort_dial_test.cpp
@@ -258,6 +268,9 @@ add_executable(dilemma_tests
     tests/release_version_test.cpp
     tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
+    tests/offset_text_test.cpp
+    tests/play_offsets_follow_test.cpp
+    tests/song_position_test.cpp
     tests/song_halves_test.cpp
     tests/tick_grid_test.cpp
     tests/tick_units_test.cpp

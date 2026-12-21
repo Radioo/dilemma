@@ -3,9 +3,16 @@
 #include "dilemma_version.h"
 #include "features/afp_layer_interp.h"
 #include "features/boot_version_row.h"
+#include "features/knob_input.h"
 #include "features/release_screen.h"
+#include "games/gravity_wars/audio.h"
 #include "games/gravity_wars/frame_loop.h"
+#include "games/gravity_wars/hi_speed_limit.h"
+#include "games/gravity_wars/lobby_jump.h"
+#include "games/gravity_wars/play_offsets.h"
+#include "games/gravity_wars/saved_offsets.h"
 #include "games/gravity_wars/second_update.h"
+#include "games/gravity_wars/sites.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -19,6 +26,7 @@ namespace dilemma::gravity_wars {
 namespace {
 
 constexpr std::uintptr_t log_body_misc_import = 0x269840;
+constexpr int frames_per_game_frame = 2;
 
 constexpr boot_version_row::Layout boot_version_row_sites{
     .rows_start{0xB2E15, {0xD9, 0xE8, 0xD9, 0x54, 0x24}},
@@ -50,6 +58,35 @@ void install_frame_rate()
     }
 }
 
+int frames_per_update()
+{
+    return frames_per_game_frame;
+}
+
+void install_input()
+{
+    if (!knob_input::install(sites::knob_input, frames_per_update)) {
+        game_log::write("knobs: unknown build, knob handling not installed");
+    }
+    if (!hi_speed_limit::install()) {
+        game_log::write("hi-speed: unknown build, hi-speed stays limited to 7.0");
+    }
+    if (!lobby_jump::install()) {
+        game_log::write("lobbies: unknown build, BT-D does not jump to songs with a lobby");
+    }
+}
+
+void install_offsets()
+{
+    if (!play_offsets::install()) {
+        game_log::write("offsets: unknown build, audio and video offsets not installed");
+        return;
+    }
+    if (!saved_offsets::install()) {
+        game_log::write("offsets: unknown build, audio and video offsets are not saved on the server");
+    }
+}
+
 }
 
 void install(const Config& config)
@@ -62,6 +99,11 @@ void install(const Config& config)
     if (config.release_check && !release_screen::install(release_screen_sites)) {
         game_log::write("updates: unknown build, new releases not shown on the update check screen");
     }
+    if (config.audio_backend == AudioBackend::asio) {
+        audio::install_asio(config);
+    }
+    install_offsets();
+    install_input();
     if (config.fps) {
         install_frame_rate();
     }

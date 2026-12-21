@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace dilemma::play_offsets {
 
@@ -14,6 +15,14 @@ inline constexpr std::size_t keys = 12;
 using Keypad = std::array<std::uint8_t, keys>;
 using Values = std::array<int, settings>;
 
+struct Moment {
+    bool matching = false;
+    bool first_track = false;
+    std::optional<Keypad> held;
+    bool audio_editable = true;
+};
+
+void follow(const Moment& moment);
 void set(const Values& values);
 void read_keypad(const Keypad& held, bool editing, bool audio_editable);
 [[nodiscard]] int value(std::size_t setting);

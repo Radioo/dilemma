@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/offset_text.h"
 #include "features/play_offsets.h"
 
 #include <array>
@@ -22,9 +23,7 @@ struct Layout {
 
 struct RowClips {
     int row = 0;
-    int sign = 0;
-    int tens = 0;
-    int ones = 0;
+    std::array<int, offset_text::most_glyphs> glyphs{};
     std::optional<int> shown;
 };
 
@@ -40,6 +39,6 @@ struct Placement {
 };
 
 void build(Rows& rows, const Layout& layout, const Placement& placement);
-void show(Rows& rows, const Layout& layout);
+void show(Rows& rows);
 
 }

@@ -94,6 +94,19 @@ __declspec(naked) void registers_and_arguments_digits()
     }
 }
 
+__declspec(naked) void eax_and_three_arguments_digits()
+{
+    __asm {
+        imul eax, eax, 10
+        add eax, [esp + 4]
+        imul eax, eax, 10
+        add eax, [esp + 8]
+        imul eax, eax, 10
+        add eax, [esp + 12]
+        ret 12
+    }
+}
+
 template <typename Fn> std::uintptr_t code_address(Fn* function)
 {
     return dilemma::address_of(dilemma::game::code_pointer(function));
@@ -143,4 +156,12 @@ TEST_CASE("a recorded call is made again with every register and argument, howev
     CHECK(eax_of_recorded_call(code_address(&registers_and_arguments_digits),
               {.eax = 1, .ecx = 2, .edx = 3, .ebx = 4, .esi = 5, .edi = 6, .first = 7, .second = 8})
         == 12345678);
+}
+
+TEST_CASE("a recorded call passes a third argument to a callee that pops three")
+{
+    using dilemma::register_calls::eax_of_recorded_call;
+    CHECK(eax_of_recorded_call(
+              code_address(&eax_and_three_arguments_digits), {.eax = 1, .first = 2, .second = 3, .third = 4})
+        == 1234);
 }

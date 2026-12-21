@@ -4,6 +4,7 @@
 #include "features/afp_clips.h"
 #include "features/afp_frame_writes.h"
 #include "features/afp_layer_interp.h"
+#include "features/asio_device.h"
 #include "features/boot_version_row.h"
 #include "features/input_hold.h"
 #include "features/knob_input.h"
@@ -11,7 +12,6 @@
 #include "features/pin_digits.h"
 #include "features/release_screen.h"
 #include "games/infinite_infection/afp_objects.h"
-#include "games/infinite_infection/audio.h"
 #include "games/infinite_infection/fast_slow.h"
 #include "games/infinite_infection/frame_cues.h"
 #include "games/infinite_infection/frame_loop.h"
@@ -225,7 +225,9 @@ void install(const Config& config)
         game_log::write("updates: unknown build, new releases not shown on the update check screen");
     }
     if (config.audio_backend == AudioBackend::asio) {
-        audio::install_asio(config);
+        asio_device::install(config,
+            {layout::globals::direct_sound_create8_import, layout::globals::amp_volume_import,
+                layout::globals::sound_system});
     }
     if (config.fps) {
         install_frame_rate();

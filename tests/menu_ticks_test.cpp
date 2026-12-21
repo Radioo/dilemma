@@ -110,3 +110,17 @@ TEST_CASE("fast turns move the music wheel further")
     CHECK(dilemma::accelerated_ticks(-3) == -4);
     CHECK(dilemma::accelerated_ticks(4) == 8);
 }
+
+TEST_CASE("a knob pad's counts per tick name its tick size")
+{
+    CHECK(dilemma::tick_size_of(85) == dilemma::TickSize::degrees30);
+    CHECK(dilemma::tick_size_of(128) == dilemma::TickSize::degrees45);
+    CHECK(dilemma::tick_size_of(170) == dilemma::TickSize::degrees60);
+}
+
+TEST_CASE("each tick size counts the turn of its own angle")
+{
+    CHECK(dilemma::counts_per_tick(dilemma::TickSize::degrees30) == 85);
+    CHECK(dilemma::counts_per_tick(dilemma::TickSize::degrees45) == 128);
+    CHECK(dilemma::counts_per_tick(dilemma::TickSize::degrees60) == 170);
+}

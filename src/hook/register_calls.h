@@ -20,6 +20,7 @@ struct RecordedCall {
     std::uintptr_t edi = 0;
     std::uintptr_t first = 0;
     std::uintptr_t second = 0;
+    std::uintptr_t third = 0;
 };
 
 int eax_of_recorded_call(std::uintptr_t function, const RecordedCall& call);

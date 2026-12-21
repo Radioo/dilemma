@@ -1,12 +1,12 @@
 #include "games/infinite_infection/play_offsets.h"
+#include "core/song_position.h"
 #include "core/units.h"
 
 #include "features/afp_clips.h"
+#include "features/asio_device.h"
 #include "features/offset_rows.h"
 #include "features/play_offsets.h"
-#include "features/profile_offsets.h"
 #include "features/tick_units.h"
-#include "games/infinite_infection/audio.h"
 #include "games/infinite_infection/game_layout.h"
 #include "games/infinite_infection/song_ticks.h"
 #include "hook/game_module.h"
@@ -49,7 +49,6 @@ safetyhook::InlineHook g_draw_adjust_hook;
 safetyhook::InlineHook g_song_position_hook;
 std::optional<double> g_game_draw_adjust;
 double g_applied_delay = 0.0;
-bool g_in_matching = false;
 Display g_display;
 
 double video_delay_ticks()
@@ -61,10 +60,8 @@ double video_delay_ticks()
 std::int32_t __cdecl hooked_song_position_read()
 {
     const auto played = g_song_position_hook.ccall<std::int32_t>();
-    if (played <= 0) {
-        return played;
-    }
-    const std::int32_t heard = std::max(0, played + offsets::value(offsets::audio) + audio::device_offset_ms());
+    const std::int32_t heard
+        = song_position::heard_ms(played, offsets::value(offsets::audio) + asio_device::offset_ms());
     layout::globals::song_position_ms.set(heard);
     return heard;
 }
@@ -140,7 +137,7 @@ void update_display(std::uintptr_t hud)
     afp_clips::set_position(g_display.container, right, bottom + matching::gap);
     afp_clips::set_color(g_display.container, afp_clips::color_of(g_display.digits[0]));
     afp_clips::set_visible(g_display.container, offsets::any_set() && afp_clips::is_shown(g_display.digits[0]));
-    offset_rows::show(g_display.rows, matching::row_layout);
+    offset_rows::show(g_display.rows);
 }
 
 bool first_track()
@@ -163,16 +160,11 @@ bool install()
 
 void update(std::uintptr_t hud)
 {
-    const bool matching = layout::game_hud::phase.get(hud) < first_song_phase;
-    if (matching && !g_in_matching && first_track()) {
-        offsets::set(profile_offsets::take_loaded().value_or(offsets::Values{}));
-    }
-    g_in_matching = matching;
-    profile_offsets::remember({offsets::value(offsets::audio), offsets::value(offsets::video)});
     const std::uintptr_t device = layout::globals::card_unit_device.get();
-    if (device != 0) {
-        offsets::read_keypad(layout::CCardUnitDevice::keys_held.get(device), matching, true);
-    }
+    offsets::follow({.matching = layout::game_hud::phase.get(hud) < first_song_phase,
+        .first_track = first_track(),
+        .held = device != 0 ? std::optional{layout::CCardUnitDevice::keys_held.get(device)} : std::nullopt,
+        .audio_editable = true});
     apply_video_delay();
     update_display(hud);
 }

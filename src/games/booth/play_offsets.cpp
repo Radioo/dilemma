@@ -6,7 +6,6 @@
 #include "features/afp_clips.h"
 #include "features/offset_rows.h"
 #include "features/play_offsets.h"
-#include "features/profile_offsets.h"
 #include "games/booth/afp_layout.h"
 #include "games/booth/afp_objects.h"
 #include "games/booth/audio.h"
@@ -49,7 +48,6 @@ struct Display {
     offset_rows::Rows rows;
 };
 
-bool g_in_matching = false;
 Display g_display;
 
 int applied_audio_ms()
@@ -170,7 +168,7 @@ void update_display(std::uintptr_t hud)
         afp_math::multiply(afp_math::translation(0.0F, matching::first_row_gap), afp_objects::local_matrix(anchor)));
     afp_clips::set_color(g_display.container, afp_objects::color_of(anchor));
     afp_clips::set_visible(g_display.container, offsets::any_set() && afp_objects::is_shown(anchor));
-    offset_rows::show(g_display.rows, matching::row_layout);
+    offset_rows::show(g_display.rows);
 }
 
 }
@@ -187,16 +185,11 @@ bool install()
 
 void update(std::uintptr_t hud)
 {
-    const bool matching = layout::game_hud::phase.get(hud) < first_song_phase;
-    if (matching && !g_in_matching && layout::game_hud::track.get(hud) == first_track) {
-        offsets::set(profile_offsets::take_loaded().value_or(offsets::Values{}));
-    }
-    g_in_matching = matching;
-    profile_offsets::remember({offsets::value(offsets::audio), offsets::value(offsets::video)});
     const std::uintptr_t device = layout::globals::card_unit_device.get();
-    if (device != 0) {
-        offsets::read_keypad(layout::CCardUnitDevice::keys_held.get(device), matching, audio::song_locked());
-    }
+    offsets::follow({.matching = layout::game_hud::phase.get(hud) < first_song_phase,
+        .first_track = layout::game_hud::track.get(hud) == first_track,
+        .held = device != 0 ? std::optional{layout::CCardUnitDevice::keys_held.get(device)} : std::nullopt,
+        .audio_editable = audio::song_locked()});
     update_display(hud);
 }
 

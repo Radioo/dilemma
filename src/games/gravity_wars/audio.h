@@ -2,9 +2,8 @@
 
 #include "core/config.h"
 
-namespace dilemma::infinite_infection::audio {
+namespace dilemma::gravity_wars::audio {
 
 void install_asio(const Config& config);
-[[nodiscard]] int device_offset_ms();
 
 }

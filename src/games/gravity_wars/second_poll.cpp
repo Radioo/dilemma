@@ -1,7 +1,9 @@
 #include "games/gravity_wars/second_poll.h"
 
+#include "core/memory.h"
 #include "core/saved_bytes.h"
 #include "core/song_halves.h"
+#include "features/knob_input.h"
 #include "games/gravity_wars/song_layout.h"
 #include "hook/game_module.h"
 
@@ -15,7 +17,6 @@ namespace dilemma::gravity_wars::second_poll {
 namespace {
 
 constexpr game::Global<std::uintptr_t> controller{0x3529584};
-constexpr game::Function<void(__thiscall*)(std::uintptr_t)> poll_controller{0x1C63C0};
 constexpr game::Function<void(__cdecl*)()> update_pads{0x123850};
 constexpr std::size_t pad_slots = 24;
 using Pads = std::array<std::uintptr_t, pad_slots>;
@@ -30,6 +31,12 @@ constexpr std::uintptr_t controller_test_holds = 0x90;
 constexpr std::size_t controller_test_holds_size = 0x8;
 constexpr std::size_t knob_pad_size = 0x2C;
 constexpr std::uint32_t note_buttons = 0x3F;
+
+namespace CKFCADevice {
+constexpr std::uintptr_t poll_slot = 0x14;
+}
+
+using Poll = void(__thiscall*)(std::uintptr_t device);
 
 struct Undo {
     SavedBytes<controller_readings_size> readings;
@@ -48,6 +55,13 @@ void save_for_next_poll(std::uintptr_t play)
     g_undo.service.save(game::address(service_state_rva));
     g_undo.left_pad.save(song_layout::play::left_pad.get(play));
     g_undo.right_pad.save(song_layout::play::right_pad.get(play));
+}
+
+void poll_ahead(std::uintptr_t device)
+{
+    knob_input::begin_poll_ahead();
+    const auto poll = read<std::uintptr_t>(read<std::uintptr_t>(device) + CKFCADevice::poll_slot);
+    function_at<Poll>(poll)(device);
 }
 
 void update_song_pads(std::uintptr_t play)
@@ -71,7 +85,7 @@ Edges read_inputs(std::uintptr_t play)
     const std::uint32_t global_held = buttons_held.get();
     const std::uint32_t pad_held = song_layout::buttons::held.get(buttons);
     save_for_next_poll(play);
-    poll_controller.get()(controller.get());
+    poll_ahead(controller.get());
     update_song_pads(play);
     buttons_held.set(song_halves::held_after_second_poll(global_held, buttons_held.get()));
     song_layout::buttons::held.set(
@@ -87,6 +101,7 @@ void undo_before_next_poll()
     g_undo.service.restore();
     g_undo.left_pad.restore();
     g_undo.right_pad.restore();
+    knob_input::undo_poll_ahead();
 }
 
 }

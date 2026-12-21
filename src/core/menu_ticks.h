@@ -4,6 +4,12 @@
 
 namespace dilemma {
 
+enum class TickSize {
+    degrees30,
+    degrees45,
+    degrees60
+};
+
 class MenuTickFilter {
 public:
     [[nodiscard]] int update(std::int64_t now_ms, int position);
@@ -42,5 +48,7 @@ private:
 };
 
 [[nodiscard]] int accelerated_ticks(int ticks);
+[[nodiscard]] int counts_per_tick(TickSize size);
+[[nodiscard]] TickSize tick_size_of(int counts);
 
 }

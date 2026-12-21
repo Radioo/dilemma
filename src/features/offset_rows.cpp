@@ -1,9 +1,6 @@
 #include "features/offset_rows.h"
-#include "core/units.h"
 
 #include "features/afp_clips.h"
-
-#include <cstdlib>
 
 namespace dilemma::offset_rows {
 
@@ -21,22 +18,13 @@ constexpr std::array<Label, play_offsets::settings> labels{
     Label{"video", {"moji_v", "moji_i", "moji_d", "moji_e", "moji_o"}},
 };
 
-constexpr std::array<const char*, 10> digit_bitmaps{
-    "moji_00",
-    "moji_01",
-    "moji_02",
-    "moji_03",
-    "moji_04",
-    "moji_05",
-    "moji_06",
-    "moji_07",
-    "moji_08",
-    "moji_09",
-};
-constexpr const char* plus = "moji_plus";
-constexpr const char* minus = "moji_minus";
+constexpr offset_text::Font moji_font{.digits
+    = {"moji_00", "moji_01", "moji_02", "moji_03", "moji_04", "moji_05", "moji_06", "moji_07", "moji_08", "moji_09"},
+    .plus = "moji_plus",
+    .minus = "moji_minus"};
 constexpr int label_cells = 5;
 constexpr int ones_cell = label_cells + 3;
+constexpr int first_value_cell = ones_cell + 1 - static_cast<int>(offset_text::most_glyphs);
 
 float row_width(const Layout& layout)
 {
@@ -50,24 +38,19 @@ int glyph(int row, int cell, int depth, const Layout& layout)
     return clip;
 }
 
-void show_value(RowClips& clips, int value, const Layout& layout)
+void show_value(RowClips& clips, int value)
 {
     if (clips.shown == value) {
         return;
     }
     clips.shown = value;
-    const int size = std::abs(value);
-    const bool two_digits = size >= units::decimal_base;
-    afp_clips::show_bitmap(clips.ones, digit_bitmaps[static_cast<std::size_t>(size % units::decimal_base)]);
-    afp_clips::set_visible(clips.tens, two_digits);
-    if (two_digits) {
-        afp_clips::show_bitmap(clips.tens, digit_bitmaps[static_cast<std::size_t>(size / units::decimal_base)]);
-    }
-    afp_clips::set_visible(clips.sign, value != 0);
-    if (value != 0) {
-        afp_clips::show_bitmap(clips.sign, value > 0 ? plus : minus);
-        afp_clips::set_position(
-            clips.sign, layout.cell_pitch * static_cast<float>(ones_cell - (two_digits ? 2 : 1)), 0.0F);
+    const offset_text::Text text = offset_text::of(value);
+    const std::size_t blank = clips.glyphs.size() - text.count;
+    for (std::size_t cell = 0; cell < clips.glyphs.size(); ++cell) {
+        afp_clips::set_visible(clips.glyphs[cell], cell >= blank);
+        if (cell >= blank) {
+            afp_clips::show_bitmap(clips.glyphs[cell], offset_text::sprite_of(moji_font, text.glyphs[cell - blank]));
+        }
     }
 }
 
@@ -103,17 +86,18 @@ void build(Rows& rows, const Layout& layout, const Placement& placement)
         for (int i = 0; i < label_cells; ++i) {
             afp_clips::show_bitmap(glyph(clips.row, i, i, layout), labels[r].letters[static_cast<std::size_t>(i)]);
         }
-        clips.sign = glyph(clips.row, ones_cell - 2, label_cells, layout);
-        clips.tens = glyph(clips.row, ones_cell - 1, label_cells + 1, layout);
-        clips.ones = glyph(clips.row, ones_cell, label_cells + 2, layout);
+        for (std::size_t cell = 0; cell < clips.glyphs.size(); ++cell) {
+            const int offset = static_cast<int>(cell);
+            clips.glyphs[cell] = glyph(clips.row, first_value_cell + offset, label_cells + offset, layout);
+        }
         clips.shown.reset();
     }
 }
 
-void show(Rows& rows, const Layout& layout)
+void show(Rows& rows)
 {
     for (std::size_t r = 0; r < play_offsets::settings; ++r) {
-        show_value(rows.rows[r], play_offsets::value(r), layout);
+        show_value(rows.rows[r], play_offsets::value(r));
     }
 }
 

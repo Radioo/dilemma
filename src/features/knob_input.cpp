@@ -14,21 +14,18 @@ namespace dilemma::knob_input {
 
 namespace {
 
-namespace kfca_device {
 constexpr int knobs = 4;
-constexpr Field<std::uint16_t> knobs_now{0x0A};
-constexpr Field<std::uint16_t> knobs_before{0x12};
-}
 
 namespace cPadTickVol {
 constexpr Field<std::uint8_t> enabled{0x04};
 constexpr Field<std::int32_t> knob{0x08};
+constexpr Field<std::int32_t> counts_per_tick{0x0C};
 constexpr Field<std::int32_t> ticks{0x1C};
 }
 
 constexpr int menu_knobs = 2;
-constexpr int counts_per30_degrees = 85;
-constexpr int counts_per45_degrees = 128;
+constexpr int tick_sizes = 3;
+constexpr int frames_per_poll_ahead = 1;
 
 constexpr int sixteen_bit_shift = 6;
 constexpr int counts_per_quarter = 4;
@@ -42,21 +39,28 @@ struct Knob {
 
 struct MenuKnob {
     MenuTickFilter filter;
-    MenuTickCounter degrees_30{counts_per30_degrees};
-    MenuTickCounter degrees_45{counts_per45_degrees};
-    int ticks_30 = 0;
-    int ticks_45 = 0;
+    std::array<MenuTickCounter, tick_sizes> counters{MenuTickCounter{counts_per_tick(TickSize::degrees30)},
+        MenuTickCounter{counts_per_tick(TickSize::degrees45)}, MenuTickCounter{counts_per_tick(TickSize::degrees60)}};
+    std::array<int, tick_sizes> ticks{};
+};
+
+struct State {
+    std::array<Knob, knobs> knobs;
+    std::array<MenuKnob, menu_knobs> menu_knobs;
+    int held_updates = 0;
 };
 
 using KfcaPoll = void(__thiscall*)(std::uintptr_t device);
 
 KfcaPoll g_poll = nullptr;
 FramesPerUpdate g_frames_per_update = nullptr;
+Field<std::uint16_t> g_knobs_now{};
+Field<std::uint16_t> g_knobs_before{};
 safetyhook::InlineHook g_knob_delta_hook;
 safetyhook::InlineHook g_knob_delta_quarter_hook;
-std::array<Knob, kfca_device::knobs> g_knobs;
-std::array<MenuKnob, menu_knobs> g_menu_knobs;
-int g_held_updates = 0;
+State g_state;
+State g_before_poll_ahead;
+bool g_polling_ahead = false;
 
 std::int64_t steady_now_ms()
 {
@@ -64,15 +68,37 @@ std::int64_t steady_now_ms()
         .count();
 }
 
+std::size_t size_index(TickSize size)
+{
+    return static_cast<std::size_t>(size);
+}
+
 void hold_knobs()
 {
-    for (Knob& knob : g_knobs) {
+    for (Knob& knob : g_state.knobs) {
         knob.delta = 0;
         knob.quarter = 0;
     }
-    for (MenuKnob& menu : g_menu_knobs) {
-        menu.ticks_30 = 0;
-        menu.ticks_45 = 0;
+    for (MenuKnob& menu : g_state.menu_knobs) {
+        menu.ticks.fill(0);
+    }
+}
+
+int frames_of_poll()
+{
+    if (g_polling_ahead) {
+        return frames_per_poll_ahead;
+    }
+    const int frames = g_frames_per_update() * (1 + g_state.held_updates);
+    g_state.held_updates = 0;
+    return frames;
+}
+
+void count_menu_ticks(MenuKnob& menu, std::int64_t now_ms, int position, int frames_per_update)
+{
+    const int motion = menu.filter.update(now_ms, position);
+    for (std::size_t size = 0; size < tick_sizes; ++size) {
+        menu.ticks[size] = menu.counters[size].update(motion, frames_per_update);
     }
 }
 
@@ -82,26 +108,22 @@ void __fastcall hooked_kfca_poll(std::uintptr_t device, void*)
     game_log::on_game_thread();
     if (input_hold::held()) {
         hold_knobs();
-        ++g_held_updates;
+        ++g_state.held_updates;
         return;
     }
     const std::int64_t now_ms = steady_now_ms();
-    const int frames_per_update = g_frames_per_update() * (1 + g_held_updates);
-    g_held_updates = 0;
-    for (int index = 0; index < kfca_device::knobs; ++index) {
-        const int now = read<std::uint16_t>(kfca_device::knobs_now.at(device) + 2 * index);
-        const int before = read<std::uint16_t>(kfca_device::knobs_before.at(device) + 2 * index);
+    const int frames_per_update = frames_of_poll();
+    for (int index = 0; index < knobs; ++index) {
+        const int now = read<std::uint16_t>(g_knobs_now.at(device) + 2 * index);
+        const int before = read<std::uint16_t>(g_knobs_before.at(device) + 2 * index);
         const auto turn = static_cast<std::int16_t>((now - before) << sixteen_bit_shift);
-        Knob& knob = g_knobs[index];
+        Knob& knob = g_state.knobs[index];
         knob.delta = knob.filter.update(now_ms, turn, frames_per_update) / (1 << sixteen_bit_shift);
         knob.quarter_remainder += knob.delta;
         knob.quarter = knob.quarter_remainder / counts_per_quarter;
         knob.quarter_remainder -= knob.quarter * counts_per_quarter;
         if (index < menu_knobs) {
-            MenuKnob& menu = g_menu_knobs[index];
-            const int motion = menu.filter.update(now_ms, now);
-            menu.ticks_30 = menu.degrees_30.update(motion, frames_per_update);
-            menu.ticks_45 = menu.degrees_45.update(motion, frames_per_update);
+            count_menu_ticks(g_state.menu_knobs[index], now_ms, now, frames_per_update);
         }
     }
 }
@@ -110,12 +132,13 @@ void __fastcall hooked_tick_vol_update(std::uintptr_t pad, void*)
 {
     const int knob = cPadTickVol::knob.get(pad) == 1 ? 1 : 0;
     const bool enabled = cPadTickVol::enabled.get(pad) != 0;
-    cPadTickVol::ticks.set(pad, enabled ? menu_ticks(knob, TickSize::degrees30) : 0);
+    const TickSize size = tick_size_of(cPadTickVol::counts_per_tick.get(pad));
+    cPadTickVol::ticks.set(pad, enabled ? menu_ticks(knob, size) : 0);
 }
 
 const Knob& knob_at(int index)
 {
-    return g_knobs[index < kfca_device::knobs ? index : kfca_device::knobs - 1];
+    return g_state.knobs[index < knobs ? index : knobs - 1];
 }
 
 int __cdecl knob_delta(std::uintptr_t, int index)
@@ -154,8 +177,21 @@ __declspec(naked) void knob_delta_quarter_thunk()
 
 int menu_ticks(int knob, TickSize size)
 {
-    const MenuKnob& menu = g_menu_knobs[knob == 1 ? 1 : 0];
-    return size == TickSize::degrees45 ? menu.ticks_45 : menu.ticks_30;
+    return g_state.menu_knobs[knob == 1 ? 1 : 0].ticks[size_index(size)];
+}
+
+void begin_poll_ahead()
+{
+    g_before_poll_ahead = g_state;
+    g_polling_ahead = true;
+}
+
+void undo_poll_ahead()
+{
+    if (g_polling_ahead) {
+        g_state = g_before_poll_ahead;
+        g_polling_ahead = false;
+    }
 }
 
 bool install(const Sites& sites, FramesPerUpdate frames_per_update)
@@ -165,6 +201,8 @@ bool install(const Sites& sites, FramesPerUpdate frames_per_update)
         return false;
     }
     g_frames_per_update = frames_per_update;
+    g_knobs_now = sites.knobs_now;
+    g_knobs_before = sites.knobs_before;
     g_knob_delta_hook = game::inline_hook_at(sites.knob_delta, &knob_delta_thunk);
     g_knob_delta_quarter_hook = game::inline_hook_at(sites.knob_delta_quarter, &knob_delta_quarter_thunk);
     g_poll = function_at<KfcaPoll>(game::address(sites.kfca_poll_slot.target_rva));

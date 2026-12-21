@@ -15,7 +15,7 @@ inline constexpr game::Global<std::uintptr_t> card_unit_device{0x3398D74};
 inline constexpr game::Global<std::uintptr_t> credit_results{0x5BD34F4};
 inline constexpr game::Global<std::int32_t> song_position_ms{0x189268};
 inline constexpr game::Global<std::int32_t> result_near_count{0x171738};
-inline constexpr game::Global<std::uintptr_t> sound_system{0x63962F0};
+inline constexpr std::uintptr_t sound_system = 0x63962F0;
 inline constexpr game::Global<std::int32_t> scene{0x16EE9C};
 inline constexpr std::uintptr_t game_work = 0x63C3F08;
 inline constexpr std::uintptr_t direct_sound_create8_import = 0x12F008;
@@ -28,10 +28,6 @@ inline constexpr game::Global<std::uintptr_t> property_node_refer_import{0x12F6E
 
 namespace game_work {
 inline constexpr Field<std::uint8_t> song_playing{0xEC};
-}
-
-namespace sound_system {
-inline constexpr Field<std::uintptr_t> device{0x00};
 }
 
 namespace cGameSceneWork {

@@ -20,6 +20,9 @@ constexpr double slow_threshold = 60.0;
 constexpr double slow_counts_per_unit = 0.1;
 constexpr double direction_hold_frames = 5.0;
 constexpr int idle_frames = 120;
+constexpr int counts_per30_degrees = 85;
+constexpr int counts_per45_degrees = 128;
+constexpr int counts_per60_degrees = 170;
 
 int sign(int value)
 {
@@ -135,6 +138,30 @@ int accelerated_ticks(int ticks)
         return 3 * ticks / 2;
     }
     return 2 * ticks;
+}
+
+int counts_per_tick(TickSize size)
+{
+    switch (size) {
+    case TickSize::degrees45:
+        return counts_per45_degrees;
+    case TickSize::degrees60:
+        return counts_per60_degrees;
+    case TickSize::degrees30:
+        break;
+    }
+    return counts_per30_degrees;
+}
+
+TickSize tick_size_of(int counts)
+{
+    if (counts == counts_per45_degrees) {
+        return TickSize::degrees45;
+    }
+    if (counts == counts_per60_degrees) {
+        return TickSize::degrees60;
+    }
+    return TickSize::degrees30;
 }
 
 }

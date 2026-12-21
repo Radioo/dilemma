@@ -18,6 +18,7 @@ static_assert(offsetof(RecordedCall, esi) == offsetof(RecordedCall, ebx) + regis
 static_assert(offsetof(RecordedCall, edi) == offsetof(RecordedCall, esi) + register_size);
 static_assert(offsetof(RecordedCall, first) == offsetof(RecordedCall, edi) + register_size);
 static_assert(offsetof(RecordedCall, second) == offsetof(RecordedCall, first) + register_size);
+static_assert(offsetof(RecordedCall, third) == offsetof(RecordedCall, second) + register_size);
 
 __declspec(naked) int eax_of_recorded_call(std::uintptr_t, const RecordedCall&)
 {
@@ -28,6 +29,7 @@ __declspec(naked) int eax_of_recorded_call(std::uintptr_t, const RecordedCall&)
         push esi
         push edi
         mov eax, [ebp + 12]
+        push dword ptr [eax + 32]
         push dword ptr [eax + 28]
         push dword ptr [eax + 24]
         mov ecx, [eax + 4]
