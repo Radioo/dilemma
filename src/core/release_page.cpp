@@ -9,7 +9,6 @@ namespace dilemma::release_page {
 namespace {
 
 constexpr int first_release_y = 176;
-constexpr int list_bottom_y = 1140;
 constexpr int title_height = 26;
 constexpr int line_height = 22;
 constexpr int release_gap = 20;
@@ -19,9 +18,10 @@ constexpr int closing_line_glyphs = 26;
 
 struct Room {
     int y = 0;
+    int bottom_y = 0;
     int glyphs = 0;
 
-    [[nodiscard]] bool left() const { return y + release_gap <= list_bottom_y && glyphs >= 0; }
+    [[nodiscard]] bool left() const { return y + release_gap <= bottom_y && glyphs >= 0; }
 };
 
 using Row = std::vector<Text>;
@@ -63,12 +63,12 @@ std::vector<std::string> wrapped(std::string text, int width, const CharacterWid
     return lines;
 }
 
-void add_note_rows(std::vector<Row>& rows, const NoteLine& note, const CharacterWidths& widths)
+void add_note_rows(std::vector<Row>& rows, const NoteLine& note, const Fit& fit)
 {
     const int note_x = notes_x + note.depth * note_indent;
     const int text_x = note.bullet ? note_x + note_indent : note_x;
     bool bullet = note.bullet;
-    for (std::string& line : wrapped(note.text, right_x - text_x, widths)) {
+    for (std::string& line : wrapped(note.text, fit.area.right_x - text_x, fit.widths)) {
         Row row;
         if (std::exchange(bullet, false)) {
             row.push_back({.x = note_x, .characters = "-"});
@@ -78,14 +78,14 @@ void add_note_rows(std::vector<Row>& rows, const NoteLine& note, const Character
     }
 }
 
-Row title_row(const Release& release, const CharacterWidths& widths)
+Row title_row(const Release& release, const Fit& fit)
 {
     const ReleaseVersion& version = release.version;
     return {
         {.x = left_x,
             .tone = Tone::cyan,
             .characters = std::format("{}.{}.{}", version.major, version.minor, version.patch)},
-        right_aligned({.tone = Tone::grey, .characters = release.date}, widths),
+        right_aligned({.tone = Tone::grey, .characters = release.date}, fit.area.right_x, fit.widths),
     };
 }
 
@@ -106,7 +106,8 @@ std::size_t fitting_rows(std::span<const Row> rows, Room room)
 class Page {
 public:
     explicit Page(const Fit& fit)
-        : m_widths(fit.widths), m_room{.y = first_release_y, .glyphs = fit.glyphs - closing_line_glyphs}
+        : m_fit(fit),
+          m_room{.y = first_release_y, .bottom_y = fit.area.bottom_y, .glyphs = fit.glyphs - closing_line_glyphs}
     {
     }
 
@@ -140,16 +141,16 @@ public:
 private:
     [[nodiscard]] std::vector<Row> rows_of(const Release& release) const
     {
-        std::vector<Row> rows{title_row(release, m_widths)};
+        std::vector<Row> rows{title_row(release, m_fit)};
         for (const NoteLine& note : release.notes) {
-            add_note_rows(rows, note, m_widths);
+            add_note_rows(rows, note, m_fit);
         }
         return rows;
     }
 
     [[nodiscard]] Room room_below_title(const Row& title) const
     {
-        return {.y = m_room.y + title_height, .glyphs = m_room.glyphs - glyphs_of(title)};
+        return {.y = m_room.y + title_height, .bottom_y = m_room.bottom_y, .glyphs = m_room.glyphs - glyphs_of(title)};
     }
 
     void place(std::span<const Row> rows)
@@ -166,7 +167,7 @@ private:
         m_room.y += release_gap;
     }
 
-    CharacterWidths m_widths;
+    Fit m_fit;
     Room m_room;
     std::vector<Text> m_texts;
 };
@@ -183,7 +184,7 @@ int width_of(const std::string& text, const CharacterWidths& widths)
     return width;
 }
 
-Text right_aligned(Text text, const CharacterWidths& widths)
+Text right_aligned(Text text, int right_x, const CharacterWidths& widths)
 {
     text.x = right_x - width_of(text.characters, widths);
     return text;

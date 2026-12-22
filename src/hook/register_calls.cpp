@@ -19,6 +19,7 @@ static_assert(offsetof(RecordedCall, edi) == offsetof(RecordedCall, esi) + regis
 static_assert(offsetof(RecordedCall, first) == offsetof(RecordedCall, edi) + register_size);
 static_assert(offsetof(RecordedCall, second) == offsetof(RecordedCall, first) + register_size);
 static_assert(offsetof(RecordedCall, third) == offsetof(RecordedCall, second) + register_size);
+static_assert(offsetof(RecordedCall, fourth) == offsetof(RecordedCall, third) + register_size);
 
 __declspec(naked) int eax_of_recorded_call(std::uintptr_t, const RecordedCall&)
 {
@@ -29,6 +30,7 @@ __declspec(naked) int eax_of_recorded_call(std::uintptr_t, const RecordedCall&)
         push esi
         push edi
         mov eax, [ebp + 12]
+        push dword ptr [eax + 36]
         push dword ptr [eax + 32]
         push dword ptr [eax + 28]
         push dword ptr [eax + 24]
@@ -80,6 +82,17 @@ __declspec(naked) std::uint8_t al_of_eax_esi_call(std::uintptr_t, std::uintptr_t
 }
 
 __declspec(naked) int eax_of_esi_call(std::uintptr_t, std::uintptr_t)
+{
+    __asm {
+        push esi
+        mov esi, [esp + 12]
+        call dword ptr [esp + 8]
+        pop esi
+        ret
+    }
+}
+
+__declspec(naked) double st0_of_esi_call(std::uintptr_t, std::uintptr_t)
 {
     __asm {
         push esi

@@ -2,14 +2,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <bit>
+
 using dilemma::clip_follow::faded_percent;
 using dilemma::clip_follow::Followed;
 using dilemma::clip_follow::keep_later_changes;
 using dilemma::clip_follow::moved_along;
 using dilemma::clip_follow::placed_on;
 using dilemma::clip_follow::Placement;
+using dilemma::clip_follow::trail_words;
 using dilemma::clip_follow::trailing;
 using dilemma::clip_follow::without_shape;
+using dilemma::clip_follow::WordKind;
 
 namespace {
 
@@ -106,4 +110,16 @@ TEST_CASE("a sprite placed before its clip moved is halfway through its own step
 TEST_CASE("a sprite placed after its clip moved follows the clip", "[clip_follow]")
 {
     CHECK(trailing(halfway, frame, frame) == halfway);
+}
+
+TEST_CASE("a text placed before its layer moved trails half a step behind it", "[clip_follow]")
+{
+    constexpr auto bits = [](float value) { return std::bit_cast<std::uint32_t>(value); };
+    constexpr std::array kinds{
+        WordKind::whole, WordKind::whole, WordKind::real, WordKind::whole_real, WordKind::kept, WordKind::whole};
+    constexpr std::array<std::uint32_t, 6> placed{643, 290, bits(0.5F), bits(40.0F), 1, 7};
+    constexpr std::array<std::uint32_t, 6> placed_at_frame_end{593, 290, bits(1.0F), bits(45.0F), 0, 7};
+    std::array<std::uint32_t, 6> placed_halfway{593, 291, bits(1.0F), bits(45.0F), 0, 9};
+    trail_words(placed_halfway, {.frame = placed, .frame_end = placed_at_frame_end, .kinds = kinds});
+    CHECK(placed_halfway == std::array<std::uint32_t, 6>{618, 291, bits(0.75F), bits(42.0F), 0, 9});
 }

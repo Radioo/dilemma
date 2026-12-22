@@ -40,7 +40,7 @@ std::size_t g_record_count = 0;
 std::array<FieldPose, most_slides> g_slides;
 std::size_t g_slide_count = 0;
 bool g_replaying = false;
-std::array<safetyhook::MidHook, menu_motions::count> g_hooks;
+std::array<safetyhook::MidHook, menu_motions::most_motions> g_hooks;
 
 std::span<Record> records()
 {
@@ -103,14 +103,17 @@ void record(const Motion& motion, const safetyhook::Context& ctx)
 template <std::size_t Index> void on_step(safetyhook::Context& ctx)
 {
     if (!g_replaying) {
-        record(menu_motions::all[Index], ctx);
+        record(menu_motions::of_this_edition()[Index], ctx);
     }
 }
 
-template <std::size_t... Index> void hook_steps(std::index_sequence<Index...>)
+template <std::size_t... Index>
+constexpr std::array<safetyhook::MidHookFn, sizeof...(Index)> step_callbacks(std::index_sequence<Index...>)
 {
-    ((g_hooks[Index] = game::mid_hook_at(menu_motions::all[Index].step, on_step<Index>)), ...);
+    return {on_step<Index>...};
 }
+
+constexpr auto callbacks = step_callbacks(std::make_index_sequence<menu_motions::most_motions>{});
 
 bool drawn_from_fields(const Record& record)
 {
@@ -181,11 +184,16 @@ void show_again(Record& record)
 
 bool install()
 {
-    if (!std::ranges::all_of(menu_motions::all, [](const Motion& motion) { return game::matches(motion.step); })) {
+    const std::span<const Motion> motions = menu_motions::of_this_edition();
+    if (!std::ranges::all_of(motions, [](const Motion& motion) { return game::matches(motion.step); })) {
         return false;
     }
-    hook_steps(std::make_index_sequence<menu_motions::count>{});
-    return std::ranges::all_of(g_hooks, [](const safetyhook::MidHook& hook) { return static_cast<bool>(hook); });
+    bool all_installed = true;
+    for (std::size_t i = 0; i < motions.size(); ++i) {
+        g_hooks[i] = game::mid_hook_at(motions[i].step, callbacks[i]);
+        all_installed = all_installed && static_cast<bool>(g_hooks[i]);
+    }
+    return all_installed;
 }
 
 void start_frame()

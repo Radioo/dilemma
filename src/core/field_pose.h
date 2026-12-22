@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <span>
 
-namespace dilemma::gravity_wars {
+namespace dilemma {
 
 struct FieldPose {
     std::uintptr_t object = 0;

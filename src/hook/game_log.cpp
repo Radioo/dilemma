@@ -44,7 +44,7 @@ void emit_pending()
 void attach(std::uintptr_t log_body_misc_import)
 {
     const game::Global<std::uintptr_t> import{log_body_misc_import};
-    while ((import.get() & IMAGE_ORDINAL_FLAG32) != 0) {
+    while ((import.get() & IMAGE_ORDINAL_FLAG) != 0) {
         Sleep(import_poll_ms);
     }
     g_log = reinterpret_cast<LogBodyMisc>(import.get());

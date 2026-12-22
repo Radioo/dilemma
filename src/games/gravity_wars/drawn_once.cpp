@@ -2,7 +2,7 @@
 
 #include "core/memory.h"
 #include "core/used_draws.h"
-#include "hook/game_module.h"
+#include "games/gravity_wars/edition_hooks.h"
 
 #include <safetyhook.hpp>
 
@@ -13,10 +13,22 @@ namespace dilemma::gravity_wars::drawn_once {
 
 namespace {
 
-constexpr CodeSite quad_drawn{0x1E6564, {0x25, 0xFF, 0xFF, 0xFF, 0xBF}};
-constexpr CodeSite batch_drawn{0x115CC3, {0xC7, 0x47, 0x60, 0x00, 0x00}};
-constexpr CodeSite long_notes_drawn{0x1163F0, {0xE9, 0x2B, 0xFD, 0xFF, 0xFF}};
-constexpr CodeSite short_notes_drawn{0x11EDC7, {0xC7, 0x87, 0xB0, 0x01, 0x00}};
+constexpr PerEdition<CodeSite> quad_drawn{
+    .gravity_wars{0x1E6564, {0x25, 0xFF, 0xFF, 0xFF, 0xBF}},
+    .heavenly_haven{0x2413F4, {0x25, 0xFF, 0xFF, 0xFF, 0xBF}},
+};
+constexpr PerEdition<CodeSite> batch_drawn{
+    .gravity_wars{0x115CC3, {0xC7, 0x47, 0x60, 0x00, 0x00}},
+    .heavenly_haven{0x122C93, {0xC7, 0x47, 0x60, 0x00, 0x00}},
+};
+constexpr PerEdition<CodeSite> long_notes_drawn{
+    .gravity_wars{0x1163F0, {0xE9, 0x2B, 0xFD, 0xFF, 0xFF}},
+    .heavenly_haven{0x123456, {0xE9, 0x05, 0xFD, 0xFF, 0xFF}},
+};
+constexpr PerEdition<CodeSite> short_notes_drawn{
+    .gravity_wars{0x11EDC7, {0xC7, 0x87, 0xB0, 0x01, 0x00}},
+    .heavenly_haven{0x12DC67, {0xC7, 0x87, 0xB0, 0x01, 0x00}},
+};
 constexpr Field<std::uint32_t> quad_flags{0x90};
 constexpr std::uint32_t quad_shown = 0x40000000;
 constexpr Field<std::uint32_t> batch_count{0x60};
@@ -55,16 +67,11 @@ void on_short_notes_drawn(safetyhook::Context& ctx)
     lane_drawn(short_notes_count, ctx.edi);
 }
 
-struct Hook {
-    CodeSite site;
-    safetyhook::MidHookFn callback;
-};
-
 constexpr std::array hooks{
-    Hook{quad_drawn, on_quad_drawn},
-    Hook{batch_drawn, on_batch_drawn},
-    Hook{long_notes_drawn, on_long_notes_drawn},
-    Hook{short_notes_drawn, on_short_notes_drawn},
+    EditionHook{quad_drawn, on_quad_drawn},
+    EditionHook{batch_drawn, on_batch_drawn},
+    EditionHook{long_notes_drawn, on_long_notes_drawn},
+    EditionHook{short_notes_drawn, on_short_notes_drawn},
 };
 
 std::array<safetyhook::MidHook, hooks.size()> g_hooks;
@@ -73,12 +80,7 @@ std::array<safetyhook::MidHook, hooks.size()> g_hooks;
 
 bool install()
 {
-    if (!std::ranges::all_of(hooks, [](const Hook& hook) { return game::matches(hook.site); })) {
-        return false;
-    }
-    std::ranges::transform(
-        hooks, g_hooks.begin(), [](const Hook& hook) { return game::mid_hook_at(hook.site, hook.callback); });
-    return std::ranges::all_of(g_hooks, [](const safetyhook::MidHook& hook) { return static_cast<bool>(hook); });
+    return edition_hooks::install(hooks, g_hooks);
 }
 
 void start_frame()

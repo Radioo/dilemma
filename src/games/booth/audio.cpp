@@ -37,7 +37,7 @@ DirectSoundCreate8Fn g_real_direct_sound_create8 = nullptr;
 HRESULT WINAPI asio_direct_sound_create8(LPCGUID device, LPDIRECTSOUND8* out, LPUNKNOWN outer)
 {
     IDirectSound8* emulated = dsound_emu::create_device();
-    const int outputs = asio_output::open(g_request, dsound_emu::render, game_log::write);
+    const int outputs = asio_output::open(g_request, dsound_emu::render, game_log::write).outputs;
     if (outputs > 0) {
         game_log::write("audio: DirectSound replaced, mixing to ASIO");
         g_song_locked = true;

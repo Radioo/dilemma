@@ -1,60 +1,83 @@
 #include "games/gravity_wars/clip_placing_steps.h"
 
-#include "core/clip_follow.h"
 #include "core/memory.h"
-#include "games/gravity_wars/field_pose.h"
+#include "features/placing_steps.h"
+#include "games/gravity_wars/edition_hooks.h"
 #include "games/gravity_wars/menu_motion.h"
 #include "hook/game_module.h"
 #include "hook/register_calls.h"
 
 #include <safetyhook.hpp>
 
-#include <algorithm>
 #include <array>
-#include <optional>
-#include <span>
-#include <vector>
 
 namespace dilemma::gravity_wars::clip_placing_steps {
 
 namespace {
 
+using clip_follow::WordKind;
+using placing_steps::KindRange;
+using placing_steps::PlacedWords;
+using placing_steps::WordKinds;
 using register_calls::RecordedCall;
-constexpr std::size_t placed_words = 0x19;
-using PlacedWords = std::array<std::uint32_t, placed_words>;
 
-struct Step {
-    std::uintptr_t object = 0;
-    std::uintptr_t function = 0;
-    RecordedCall call;
-    Field<PlacedWords> placed{0};
-    std::optional<PlacedWords> frame;
-    PlacedWords shown{};
-    bool placed_by_motion = false;
+struct PlacedPart {
+    Field<PlacedWords> words;
+    const WordKinds* kinds;
 };
 
-constexpr CodeSite place_font{0x1AAB30, {0x83, 0xEC, 0x18, 0x53, 0x55}};
-constexpr CodeSite place_text{0x1AB050, {0x83, 0xEC, 0x1C, 0x55, 0x8B}};
-constexpr CodeSite place_text_box{0x1AC30, {0x83, 0xEC, 0x24, 0x80, 0x3F}};
-constexpr CodeSite place_bonus_list{0x12CDC0, {0x83, 0xEC, 0x20, 0x53, 0x8B}};
-constexpr CodeSite font_is_placed{0x1AAC47, {0x5D, 0x5B, 0x83, 0xC4, 0x18}};
-constexpr CodeSite text_is_placed{0x1AB213, {0x5F, 0x5E, 0x5D, 0x83, 0xC4}};
-constexpr CodeSite narrow_text_is_placed{0x1AB205, {0x5D, 0x83, 0xC4, 0x1C, 0xC2}};
-constexpr CodeSite text_box_is_placed{0x1AD64, {0x5E, 0x5D, 0x83, 0xC4, 0x24}};
-constexpr CodeSite bonus_list_is_placed{0x12CE9E, {0x5E, 0x5B, 0x83, 0xC4, 0x20}};
+constexpr PerEdition<CodeSite> place_font{
+    .gravity_wars{0x1AAB30, {0x83, 0xEC, 0x18, 0x53, 0x55}},
+    .heavenly_haven{0x1ED580, {0x83, 0xEC, 0x18, 0x53, 0x55}},
+};
+constexpr PerEdition<CodeSite> place_text{
+    .gravity_wars{0x1AB050, {0x83, 0xEC, 0x1C, 0x55, 0x8B}},
+    .heavenly_haven{0x1EDAC0, {0x83, 0xEC, 0x1C, 0x55, 0x8B}},
+};
+constexpr PerEdition<CodeSite> place_text_box{
+    .gravity_wars{0x1AC30, {0x83, 0xEC, 0x24, 0x80, 0x3F}},
+    .heavenly_haven{0x1A4E0, {0x83, 0xEC, 0x24, 0x80, 0x3F}},
+};
+constexpr PerEdition<CodeSite> place_bonus_list{
+    .gravity_wars{0x12CDC0, {0x83, 0xEC, 0x20, 0x53, 0x8B}},
+    .heavenly_haven{0x142BF0, {0x83, 0xEC, 0x20, 0x53, 0x8B}},
+};
+constexpr PerEdition<CodeSite> font_is_placed{
+    .gravity_wars{0x1AAC47, {0x5D, 0x5B, 0x83, 0xC4, 0x18}},
+    .heavenly_haven{0x1ED697, {0x5D, 0x5B, 0x83, 0xC4, 0x18}},
+};
+constexpr PerEdition<CodeSite> text_is_placed{
+    .gravity_wars{0x1AB213, {0x5F, 0x5E, 0x5D, 0x83, 0xC4}},
+    .heavenly_haven{0x1EDC83, {0x5F, 0x5E, 0x5D, 0x83, 0xC4}},
+};
+constexpr PerEdition<CodeSite> narrow_text_is_placed{
+    .gravity_wars{0x1AB205, {0x5D, 0x83, 0xC4, 0x1C, 0xC2}},
+    .heavenly_haven{0x1EDC75, {0x5D, 0x83, 0xC4, 0x1C, 0xC2}},
+};
+constexpr PerEdition<CodeSite> text_box_is_placed{
+    .gravity_wars{0x1AD64, {0x5E, 0x5D, 0x83, 0xC4, 0x24}},
+    .heavenly_haven{0x1A614, {0x5E, 0x5D, 0x83, 0xC4, 0x24}},
+};
+constexpr PerEdition<CodeSite> bonus_list_is_placed{
+    .gravity_wars{0x12CE9E, {0x5E, 0x5B, 0x83, 0xC4, 0x20}},
+    .heavenly_haven{0x142CCE, {0x5E, 0x5B, 0x83, 0xC4, 0x20}},
+};
 
-constexpr Field<PlacedWords> font_placed{0x4};
-constexpr Field<PlacedWords> text_placed{0x108};
-constexpr Field<PlacedWords> text_box_placed{0x424};
-constexpr Field<PlacedWords> bonus_list_placed{0x24};
+constexpr WordKinds text_box_kinds = placing_steps::kinds_of(std::array{KindRange{10, 14, WordKind::real}});
+constexpr WordKinds bonus_list_kinds = placing_steps::kinds_of(std::array{KindRange{9, 4, WordKind::whole}});
 
-bool g_recording = false;
-std::vector<Step> g_steps;
+constexpr PlacedPart font{.words{0x4}, .kinds = &placing_steps::font_kinds};
+constexpr PlacedPart text{.words{0x108}, .kinds = &placing_steps::text_kinds};
+constexpr PlacedPart text_box{.words{0x424}, .kinds = &text_box_kinds};
+constexpr PlacedPart bonus_list{.words{0x24}, .kinds = &bonus_list_kinds};
 
-void record(const Step& step)
+void record(std::uintptr_t object, const PlacedPart& part, const CodeSite& site, const RecordedCall& call)
 {
-    if (g_recording && !menu_motion::replaying() && !std::ranges::contains(g_steps, step.object, &Step::object)) {
-        g_steps.push_back(step);
+    if (!menu_motion::replaying()) {
+        placing_steps::record({.object = object,
+            .place = [rva = site.rva, call] { register_calls::eax_of_recorded_call(game::address(rva), call); },
+            .placed = part.words,
+            .kinds = part.kinds});
     }
 }
 
@@ -65,38 +88,31 @@ std::uintptr_t first_argument(const safetyhook::Context& ctx)
 
 void on_font(safetyhook::Context& ctx)
 {
-    record({.object = ctx.ecx, .function = place_font.rva, .call{.ecx = ctx.ecx}, .placed = font_placed});
+    record(ctx.ecx, font, *place_font, {.ecx = ctx.ecx});
 }
 
 void on_text(safetyhook::Context& ctx)
 {
-    const std::uintptr_t text = first_argument(ctx);
-    record({.object = text, .function = place_text.rva, .call{.first = text}, .placed = text_placed});
+    const std::uintptr_t object = first_argument(ctx);
+    record(object, text, *place_text, {.first = object});
 }
 
 void on_text_box(safetyhook::Context& ctx)
 {
-    record({.object = ctx.edi, .function = place_text_box.rva, .call{.edi = ctx.edi}, .placed = text_box_placed});
+    record(ctx.edi, text_box, *place_text_box, {.edi = ctx.edi});
 }
 
 void on_bonus_list(safetyhook::Context& ctx)
 {
-    record({.object = ctx.edi,
-        .function = place_bonus_list.rva,
-        .call{.eax = ctx.eax, .edi = ctx.edi, .first = first_argument(ctx)},
-        .placed = bonus_list_placed});
+    record(ctx.edi, bonus_list, *place_bonus_list, {.eax = ctx.eax, .edi = ctx.edi, .first = first_argument(ctx)});
 }
 
 void is_placed(std::uintptr_t object)
 {
-    const auto step = std::ranges::find(g_steps, object, &Step::object);
-    if (!g_recording || step == g_steps.end()) {
-        return;
-    }
     if (menu_motion::replaying()) {
-        step->placed_by_motion = true;
+        placing_steps::motion_placed(object);
     } else {
-        step->frame = step->placed.get(object);
+        placing_steps::frame_placed(object);
     }
 }
 
@@ -119,31 +135,16 @@ void on_held_in_edi_placed(safetyhook::Context& ctx)
     is_placed(ctx.edi);
 }
 
-void place_halfway(const Step& step)
-{
-    if (!step.placed_by_motion) {
-        register_calls::eax_of_recorded_call(game::address(step.function), step.call);
-    }
-    PlacedWords halfway = step.placed.get(step.object);
-    clip_follow::keep_later_changes(halfway, {.frame = *step.frame, .shown = step.shown});
-    step.placed.set(step.object, halfway);
-}
-
-struct Hook {
-    CodeSite site;
-    safetyhook::MidHookFn callback;
-};
-
 constexpr std::array hooks{
-    Hook{place_font, on_font},
-    Hook{place_text, on_text},
-    Hook{place_text_box, on_text_box},
-    Hook{place_bonus_list, on_bonus_list},
-    Hook{font_is_placed, on_held_in_ebp_placed},
-    Hook{text_is_placed, on_text_placed},
-    Hook{narrow_text_is_placed, on_held_in_ebp_placed},
-    Hook{text_box_is_placed, on_held_in_edi_placed},
-    Hook{bonus_list_is_placed, on_held_in_edi_placed},
+    EditionHook{place_font, on_font},
+    EditionHook{place_text, on_text},
+    EditionHook{place_text_box, on_text_box},
+    EditionHook{place_bonus_list, on_bonus_list},
+    EditionHook{font_is_placed, on_held_in_ebp_placed},
+    EditionHook{text_is_placed, on_text_placed},
+    EditionHook{narrow_text_is_placed, on_held_in_ebp_placed},
+    EditionHook{text_box_is_placed, on_held_in_edi_placed},
+    EditionHook{bonus_list_is_placed, on_held_in_edi_placed},
 };
 
 std::array<safetyhook::MidHook, hooks.size()> g_hooks;
@@ -152,51 +153,7 @@ std::array<safetyhook::MidHook, hooks.size()> g_hooks;
 
 bool install()
 {
-    if (!std::ranges::all_of(hooks, [](const Hook& hook) { return game::matches(hook.site); })) {
-        return false;
-    }
-    std::ranges::transform(
-        hooks, g_hooks.begin(), [](const Hook& hook) { return game::mid_hook_at(hook.site, hook.callback); });
-    return std::ranges::all_of(g_hooks, [](const safetyhook::MidHook& hook) { return static_cast<bool>(hook); });
-}
-
-void start_frame()
-{
-    g_steps.clear();
-    g_recording = true;
-}
-
-void forget_freed(std::uintptr_t block, std::size_t size)
-{
-    forget_objects_in(std::span{g_steps}, block, size);
-}
-
-void keep_shown()
-{
-    for (Step& step : g_steps) {
-        if (step.object != 0) {
-            step.shown = step.placed.get(step.object);
-        }
-    }
-}
-
-void show_half_a_frame_ahead()
-{
-    g_recording = false;
-    for (const Step& step : g_steps) {
-        if (step.object != 0 && step.frame) {
-            place_halfway(step);
-        }
-    }
-}
-
-void show_frame_again()
-{
-    for (const Step& step : g_steps) {
-        if (step.object != 0 && step.frame) {
-            step.placed.set(step.object, step.shown);
-        }
-    }
+    return edition_hooks::install(hooks, g_hooks);
 }
 
 }

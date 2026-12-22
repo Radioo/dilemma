@@ -17,9 +17,16 @@ using Log = std::function<void(const std::string& line)>;
 struct Request {
     std::string driver_name;
     int outputs = output_pairs::stereo_outputs;
+    int separate_channels = output_pairs::stereo_outputs;
 };
 
-[[nodiscard]] int open(const Request& request, Render render, const Log& log);
+struct Opened {
+    int outputs = 0;
+    int channels = 0;
+    long frames = 0;
+};
+
+[[nodiscard]] Opened open(const Request& request, Render render, const Log& log);
 void set_gains(const output_pairs::PairGains& gains);
 
 }

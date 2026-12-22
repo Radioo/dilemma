@@ -66,6 +66,20 @@ TEST_CASE("a release is its version, its date at the right edge and its notes")
         });
 }
 
+TEST_CASE("a larger screen has longer lines and room for more of them")
+{
+    Fit fit = ten_pixel_font();
+    fit.area = {.right_x = 1048, .bottom_y = 1780};
+    const std::string note(90, 'a');
+    const std::vector<Release> releases{release(6, std::vector<NoteLine>(70, {0, false, note}))};
+
+    const std::vector<Text> texts = release_list(releases, fit);
+
+    REQUIRE(texts.size() == 72);
+    CHECK(texts.at(1) == Text{948, 176, Tone::grey, "2027-01-16"});
+    CHECK(texts.back() == Text{46, 1720, Tone::white, note});
+}
+
 TEST_CASE("a long note wraps between words and stays under its own text")
 {
     const std::string first(40, 'a');

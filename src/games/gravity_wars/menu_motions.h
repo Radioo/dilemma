@@ -35,8 +35,8 @@ struct Motion {
     bool rows_follow_a_frame_later = false;
 };
 
-inline constexpr std::size_t count = 17;
+inline constexpr std::size_t most_motions = 16;
 
-extern const std::array<Motion, count> all;
+[[nodiscard]] std::span<const Motion> of_this_edition();
 
 }

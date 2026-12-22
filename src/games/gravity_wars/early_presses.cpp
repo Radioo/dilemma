@@ -1,5 +1,6 @@
 #include "games/gravity_wars/early_presses.h"
 
+#include "games/gravity_wars/edition.h"
 #include "games/gravity_wars/song_layout.h"
 #include "hook/game_module.h"
 
@@ -14,19 +15,32 @@ namespace dilemma::gravity_wars::early_presses {
 
 namespace {
 
-constexpr CodeSite button_lane{0x10E3A1, {0xC7, 0x44, 0x24, 0x30, 0xFF}};
-constexpr CodeSite button_lanes_done{0x10E45D, {0x83, 0xCB, 0xFF, 0x33, 0xFF}};
-constexpr CodeSite fx_pick_tick{0x10E49E, {0x2B, 0xD6, 0x2B, 0x15, 0x74}};
-constexpr CodeSite fx_hold_tick{0x10EEFC, {0x2B, 0xF1, 0x83, 0x7F, 0x24}};
-constexpr CodeSite fx_judge_tick{0x10F157, {0x8B, 0x04, 0xB5, 0xA8, 0xA4}};
-constexpr std::array sites{button_lane, button_lanes_done, fx_pick_tick, fx_hold_tick, fx_judge_tick};
+constexpr std::size_t tick_reads = 5;
+using Sites = std::array<CodeSite, tick_reads>;
+
+constexpr PerEdition<Sites> sites{
+    .gravity_wars{{
+        {0x10E3A1, {0xC7, 0x44, 0x24, 0x30, 0xFF}},
+        {0x10E45D, {0x83, 0xCB, 0xFF, 0x33, 0xFF}},
+        {0x10E49E, {0x2B, 0xD6, 0x2B, 0x15, 0x74}},
+        {0x10EEFC, {0x2B, 0xF1, 0x83, 0x7F, 0x24}},
+        {0x10F157, {0x8B, 0x04, 0xB5, 0xA8, 0xA4}},
+    }},
+    .heavenly_haven{{
+        {0x11ABF3, {0xC7, 0x44, 0x24, 0x10, 0xFF}},
+        {0x11ACAD, {0x83, 0xCB, 0xFF, 0x33, 0xFF}},
+        {0x11ACEE, {0x2B, 0xD6, 0x2B, 0x15, 0x1C}},
+        {0x11B78C, {0x2B, 0xF1, 0x83, 0x7F, 0x24}},
+        {0x11B9E7, {0x8B, 0x04, 0xB5, 0x0C, 0x58}},
+    }},
+};
 constexpr std::uint32_t fx_left = 0x10;
 constexpr std::uint32_t fx_right = 0x20;
 constexpr std::uintptr_t fx_right_kind = 2;
 
 std::uint32_t g_pressed = 0;
 std::int32_t g_tick = 0;
-std::array<safetyhook::MidHook, sites.size()> g_hooks;
+std::array<safetyhook::MidHook, std::tuple_size_v<Sites>> g_hooks;
 
 std::uint32_t ticks_ahead(std::uint32_t button)
 {
@@ -44,15 +58,15 @@ void on_button_lane(safetyhook::Context& ctx)
         return;
     }
     if (ctx.edi == 0) {
-        g_tick = song_layout::notes::tick.get(ctx.ebp);
+        g_tick = song_layout::notes::tick->get(ctx.ebp);
     }
-    song_layout::notes::tick.set(ctx.ebp, g_tick + static_cast<std::int32_t>(ticks_ahead(1U << ctx.edi)));
+    song_layout::notes::tick->set(ctx.ebp, g_tick + static_cast<std::int32_t>(ticks_ahead(1U << ctx.edi)));
 }
 
 void on_button_lanes_done(safetyhook::Context& ctx)
 {
     if (g_pressed != 0) {
-        song_layout::notes::tick.set(ctx.ebp, g_tick);
+        song_layout::notes::tick->set(ctx.ebp, g_tick);
     }
 }
 
@@ -75,13 +89,13 @@ void on_fx_judge_tick(safetyhook::Context& ctx)
 
 bool install()
 {
-    if (!std::ranges::all_of(sites, [](const CodeSite& site) { return game::matches(site); })) {
+    if (!std::ranges::all_of(*sites, [](const CodeSite& site) { return game::matches(site); })) {
         return false;
     }
-    constexpr std::array callbacks{
+    constexpr std::array<safetyhook::MidHookFn, std::tuple_size_v<Sites>> callbacks{
         on_button_lane, on_button_lanes_done, on_fx_pick_tick, on_fx_hold_tick, on_fx_judge_tick};
-    for (std::size_t i = 0; i < sites.size(); ++i) {
-        g_hooks[i] = game::mid_hook_at(sites[i], callbacks[i]);
+    for (std::size_t i = 0; i < callbacks.size(); ++i) {
+        g_hooks[i] = game::mid_hook_at((*sites)[i], callbacks[i]);
     }
     return std::ranges::all_of(g_hooks, [](const safetyhook::MidHook& hook) { return static_cast<bool>(hook); });
 }

@@ -36,13 +36,13 @@ TEST_CASE("every pair plays the left sample on its even output and the right sam
     constexpr std::array stereo{0.5f, -0.25f, 0.125f, 1.0f};
     constexpr PairGains gains{1.0f, 0.5f, 0.0f, 2.0f};
 
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 0, gains) == 0.5f);
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 1, gains) == -0.25f);
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 2, gains) == 0.25f);
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 3, gains) == -0.125f);
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 5, gains) == 0.0f);
-    CHECK(dilemma::output_pairs::sample(stereo, 1, 6, gains) == 0.25f);
-    CHECK(dilemma::output_pairs::sample(stereo, 1, 7, gains) == 2.0f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 0, gains) == 0.5f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 1, gains) == -0.25f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 2, gains) == 0.25f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 3, gains) == -0.125f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 5, gains) == 0.0f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 1, 6, gains) == 0.25f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 1, 7, gains) == 2.0f);
 }
 
 TEST_CASE("the mix is limited to full scale before the volume, as the amp's input is")
@@ -50,8 +50,8 @@ TEST_CASE("the mix is limited to full scale before the volume, as the amp's inpu
     constexpr std::array stereo{3.0f, -3.0f};
     constexpr PairGains gains{0.5f, 0.5f, 0.5f, 0.5f};
 
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 0, gains) == 0.5f);
-    CHECK(dilemma::output_pairs::sample(stereo, 0, 1, gains) == -0.5f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 0, gains) == 0.5f);
+    CHECK(dilemma::output_pairs::sample({.samples = stereo}, 0, 1, gains) == -0.5f);
 }
 
 TEST_CASE("eight outputs are opened only when they are asked for and the driver has them")
@@ -60,4 +60,17 @@ TEST_CASE("eight outputs are opened only when they are asked for and the driver 
         {{2, 2, 2}, {2, 8, 2}, {8, 8, 8}, {8, 10, 8}, {8, 6, 2}, {8, 2, 2}, {8, 1, 0}, {2, 0, 0}}));
 
     CHECK(dilemma::output_pairs::outputs_to_open(wanted, available) == opened);
+}
+
+TEST_CASE("a mix with separate woofer and headphone channels repeats only the speakers")
+{
+    constexpr std::array six{0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f};
+    constexpr PairGains gains{1.0f, 1.0f, 1.0f, 1.0f};
+    const dilemma::output_pairs::Mix mix{.samples = six, .channels = 6};
+
+    CHECK(dilemma::output_pairs::sample(mix, 0, 1, gains) == 0.2f);
+    CHECK(dilemma::output_pairs::sample(mix, 0, 2, gains) == 0.3f);
+    CHECK(dilemma::output_pairs::sample(mix, 0, 5, gains) == 0.6f);
+    CHECK(dilemma::output_pairs::sample(mix, 0, 6, gains) == 0.1f);
+    CHECK(dilemma::output_pairs::sample(mix, 0, 7, gains) == 0.2f);
 }

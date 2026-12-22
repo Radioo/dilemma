@@ -178,7 +178,7 @@ void install_frame_rate()
 
 void install_input()
 {
-    if (!knob_input::install(sites::knob_input, frames_per_update)) {
+    if (!knob_input::install(sites::knob_input, frames_per_update, input_hold::held)) {
         game_log::write("knobs: unknown build, knob handling not installed");
     }
     if (!hi_speed_limit::install()) {

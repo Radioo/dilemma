@@ -36,6 +36,10 @@ safetyhook::MidHook g_clip_write_hook;
 
 constexpr std::uintptr_t written_mode_on_stack = 0x20;
 
+using StreamData = std::uintptr_t(__cdecl*)(std::uint32_t stream, const char* caller);
+
+StreamData g_stream_data = nullptr;
+
 afp_pose::Pose read_pose(std::uintptr_t obj)
 {
     afp_pose::Pose pose;
@@ -102,11 +106,16 @@ void restore_objects()
     }
 }
 
+std::uintptr_t stream_tags(std::uintptr_t root_clip)
+{
+    const std::uintptr_t data = g_stream_data(object::stream.get(root_clip), "dilemma");
+    return data != 0 ? data + tags::of_stream : 0;
+}
+
 constexpr afp_halfway::Build build{
     .object{.flags = object::flags,
         .timeline = object::timeline,
         .frame = object::frame,
-        .stream = object::stream,
         .character = object::character,
         .camera = object::camera,
         .first_child = object::first_child,
@@ -117,10 +126,7 @@ constexpr afp_halfway::Build build{
         .fps = layer::fps,
         .accumulator = layer::accumulator,
         .root_clip = layer::root_clip},
-    .tags{.stream_data = code::stream_data,
-        .character_id = code::tag_character_id,
-        .sprite_tags = tags::of_sprite,
-        .stream_tags = tags::of_stream},
+    .tags{.character_id = code::tag_character_id, .sprite_tags = tags::of_sprite, .of_stream = stream_tags},
     .read_pose = read_pose,
     .written_color = written_color,
     .show_objects = show_objects,
@@ -152,9 +158,10 @@ bool install(HMODULE libafp_module)
     const std::uintptr_t libafp = game::module_base(libafp_module);
     const afp_halfway::HalfwayPoses poses(build, libafp);
     if (!poses.build_matches() || !code::layer_draw_frame.matches(libafp) || !code::object_init.matches(libafp)
-        || !code::clip_write.matches(libafp)) {
+        || !code::clip_write.matches(libafp) || !code::stream_data.matches(libafp)) {
         return false;
     }
+    g_stream_data = function_at<StreamData>(code::stream_data.address(libafp));
     g_poses = poses;
     g_init_hook = game::inline_hook_address(code::object_init.address(libafp), &hooked_init);
     g_draw_hook = game::inline_hook_address(code::layer_draw_frame.address(libafp), &hooked_draw);

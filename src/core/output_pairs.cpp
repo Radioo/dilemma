@@ -33,9 +33,15 @@ PairGains gains(const AmpAttenuation& attenuation)
     return {speakers, gain(attenuation.woofer), gain(attenuation.headphone), speakers};
 }
 
-float sample(std::span<const float> stereo, std::size_t frame, int output, const PairGains& gains)
+int mix_channel(int output, int channels)
 {
-    const float mixed = stereo[frame * pair_channels + static_cast<std::size_t>(output % pair_channels)];
+    return output < channels ? output : output % pair_channels;
+}
+
+float sample(const Mix& mix, std::size_t frame, int output, const PairGains& gains)
+{
+    const std::size_t first = frame * static_cast<std::size_t>(mix.channels);
+    const float mixed = mix.samples[first + static_cast<std::size_t>(mix_channel(output, mix.channels))];
     return std::clamp(mixed, -1.0f, 1.0f) * gains[static_cast<std::size_t>(output / pair_channels)];
 }
 

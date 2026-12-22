@@ -1,0 +1,164 @@
+#include "games/vivid_wave/frame_loop.h"
+
+#include "core/tick_grid.h"
+#include "features/afp_layer_interp.h"
+#include "features/machine_handover.h"
+#include "games/vivid_wave/second_update.h"
+#include "hook/game_log.h"
+#include "hook/game_module.h"
+#include "hook/qpc_wait.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+
+namespace dilemma::vivid_wave::frame_loop {
+
+namespace {
+
+struct Skip {
+    CodeSite start;
+    std::uintptr_t after;
+};
+
+constexpr CodeSite pass_start{0x5C61A0, {0xE8, 0xEB, 0x17, 0x03, 0x00}};
+constexpr Skip frame_work{{0x5C61FF, {0x0F, 0x28, 0x05, 0x8A, 0x1E}}, 0x5C6532};
+constexpr CodeSite afp_advance{0x5C62A6, {0x45, 0x33, 0xC0, 0x0F, 0x28}};
+constexpr std::uintptr_t render = 0x5C6484;
+constexpr CodeSite screens_draw{0x5C487A, {0xE8, 0x31, 0xEF, 0x06, 0x00}};
+constexpr Skip screen_messages{{0x5C4A11, {0xE8, 0x2A, 0xEF, 0x06, 0x00}}, 0x5C4A16};
+constexpr Skip after_present{{0x5C4ADC, {0xE8, 0x8F, 0xAB, 0xF7, 0xFF}}, 0x5C4AE1};
+constexpr Skip jacket_loader{{0x5C6498, {0x0F, 0x28, 0x05, 0xE1, 0x1B}}, 0x5C64D2};
+constexpr CodeSite present_interval_cleared{0x5C58B1, {0x41, 0x0F, 0xB6, 0xC5, 0x83}};
+constexpr Skip limiter_wait{{0x5C4A60, {0xE8, 0x3B, 0x1B, 0x05, 0x00}}, 0x5C4A65};
+constexpr Skip present{{0x5C4A96, {0x48, 0x8B, 0x4F, 0x78, 0x48}}, 0x5C4ADC};
+constexpr std::array sites{pass_start, frame_work.start, afp_advance, screens_draw, screen_messages.start,
+    present_interval_cleared, limiter_wait.start, present.start, after_present.start, jacket_loader.start};
+
+constexpr Field<std::uint32_t> present_interval_in_setup{0x12C};
+constexpr game::Global<std::int64_t> limiter_period{0xF50CC0};
+constexpr std::uint32_t present_immediately = 0x80000000;
+constexpr int updates_per_game_step = 2;
+constexpr std::uint64_t update_before_first_frame_start = 1;
+
+struct State {
+    TickGrid grid;
+    QpcWait wait;
+    std::uint64_t updates = update_before_first_frame_start;
+};
+
+std::optional<State> g_state;
+safetyhook::MidHook g_pass_start_hook;
+safetyhook::MidHook g_frame_work_hook;
+safetyhook::MidHook g_afp_advance_hook;
+safetyhook::MidHook g_screens_draw_hook;
+safetyhook::MidHook g_screen_messages_hook;
+safetyhook::MidHook g_after_present_hook;
+safetyhook::MidHook g_jacket_loader_hook;
+safetyhook::MidHook g_present_interval_hook;
+safetyhook::MidHook g_limiter_hook;
+safetyhook::MidHook g_present_hook;
+
+void on_pass_start(safetyhook::Context&)
+{
+    game_log::on_game_thread();
+    State& state = *g_state;
+    ++state.updates;
+    state.grid.start_tick(QpcWait::now(), limiter_period.get() / updates_per_game_step, state.wait.frequency());
+    if (machine_handover::frame_start(updates())) {
+        second_update::start_frame();
+    }
+}
+
+void on_frame_work(safetyhook::Context& ctx)
+{
+    const State& state = *g_state;
+    if (machine_handover::frame_start(updates())) {
+        return;
+    }
+    second_update::move();
+    if (second_update::draws()) {
+        ctx.rip = game::address(render);
+        return;
+    }
+    state.wait.until(state.grid.display_time());
+    ctx.rip = game::address(frame_work.after);
+}
+
+void on_afp_advance(safetyhook::Context& ctx)
+{
+    afp_layer_interp::frame_advanced(ctx.xmm6.f32[0]);
+}
+
+void on_screens_draw(safetyhook::Context&)
+{
+    if (machine_handover::frame_start(updates())) {
+        second_update::frame_moved();
+    }
+}
+
+void on_screen_messages(safetyhook::Context& ctx)
+{
+    if (machine_handover::frame_start(updates())) {
+        second_update::frame_displayed(ctx.rcx);
+        return;
+    }
+    second_update::after_display();
+    ctx.rip = game::address(screen_messages.after);
+}
+
+template <const Skip& Step> void on_frame_start_step(safetyhook::Context& ctx)
+{
+    if (!machine_handover::frame_start(updates())) {
+        ctx.rip = game::address(Step.after);
+    }
+}
+
+void on_present_interval_cleared(safetyhook::Context& ctx)
+{
+    present_interval_in_setup.set(ctx.rbp, present_immediately);
+}
+
+void on_limiter_wait(safetyhook::Context& ctx)
+{
+    ctx.rip = game::address(limiter_wait.after);
+}
+
+void on_present(safetyhook::Context& ctx)
+{
+    const State& state = *g_state;
+    if (state.grid.too_late_to_present(QpcWait::now())) {
+        ctx.rip = game::address(present.after);
+        return;
+    }
+    state.wait.until(state.grid.display_time());
+}
+
+}
+
+std::uint64_t updates()
+{
+    return g_state ? g_state->updates : 0;
+}
+
+bool install()
+{
+    if (!std::ranges::all_of(sites, [](const CodeSite& site) { return game::matches(site); })) {
+        return false;
+    }
+    g_state.emplace();
+    g_present_interval_hook = game::mid_hook_at(present_interval_cleared, on_present_interval_cleared);
+    g_frame_work_hook = game::mid_hook_at(frame_work.start, on_frame_work);
+    g_afp_advance_hook = game::mid_hook_at(afp_advance, on_afp_advance);
+    g_screens_draw_hook = game::mid_hook_at(screens_draw, on_screens_draw);
+    g_screen_messages_hook = game::mid_hook_at(screen_messages.start, on_screen_messages);
+    g_after_present_hook = game::mid_hook_at(after_present.start, on_frame_start_step<after_present>);
+    g_jacket_loader_hook = game::mid_hook_at(jacket_loader.start, on_frame_start_step<jacket_loader>);
+    g_limiter_hook = game::mid_hook_at(limiter_wait.start, on_limiter_wait);
+    g_present_hook = game::mid_hook_at(present.start, on_present);
+    g_pass_start_hook = game::mid_hook_at(pass_start, on_pass_start);
+    return g_pass_start_hook && g_frame_work_hook && g_present_hook && g_limiter_hook && g_present_interval_hook;
+}
+
+}

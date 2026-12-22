@@ -1,10 +1,10 @@
 #include "features/release_screen.h"
 
-#include "core/release_page.h"
 #include "dilemma_version.h"
 #include "features/game_text.h"
 #include "features/release_check.h"
 #include "hook/game_module.h"
+#include "hook/stack_values.h"
 
 #include <windows.h>
 
@@ -24,10 +24,9 @@ using game_text::PrintColored;
 using release_page::CharacterWidths;
 using release_page::Text;
 using release_page::Tone;
-using StartPressed = BOOL(__cdecl*)();
+using StartPressed = bool(__cdecl*)();
 
 constexpr int status_y = 130;
-constexpr int footer_y = 1180;
 constexpr std::uint64_t ms_per_second = 1000;
 constexpr std::uint64_t longest_stay_ms = 30 * ms_per_second;
 constexpr std::uint8_t screen_font = 1;
@@ -37,8 +36,10 @@ constexpr Color yellow{1.0F, 1.0F, 0.0F, 1.0F};
 constexpr Color green{0.0F, 1.0F, 0.0F, 1.0F};
 constexpr Color grey{0.6F, 0.6F, 0.6F, 1.0F};
 
-constexpr Field<std::int32_t> displayed_glyphs_limit{0x8};
-constexpr Records glyph_table{.first{0x11A4}, .count{0x11A8}, .stride = 40};
+constexpr bool wide_pointers = sizeof(void*) == sizeof(std::uint64_t);
+constexpr Field<std::int32_t> displayed_glyphs_limit{wide_pointers ? 0x10 : 0x8};
+constexpr Records glyph_table{
+    .first{wide_pointers ? 0x11C0 : 0x11A4}, .count{wide_pointers ? 0x11C8 : 0x11A8}, .stride = 40};
 constexpr Field<std::uint8_t> glyph_font{0x0};
 constexpr Field<std::uint8_t> glyph_used{0x1};
 constexpr Field<std::int32_t> glyph_advance{0x1C};
@@ -48,6 +49,8 @@ PrintColored g_print_colored = nullptr;
 StartPressed g_start_pressed = nullptr;
 std::uintptr_t g_text_engine = 0;
 std::uintptr_t g_stay = 0;
+release_page::Area g_area{};
+int g_footer_y = 0;
 safetyhook::MidHook g_texts_start;
 safetyhook::MidHook g_leave;
 
@@ -124,7 +127,7 @@ Text check_status()
 void print_right(Text text, int y)
 {
     text.y = y;
-    print(release_page::right_aligned(std::move(text), character_widths()));
+    print(release_page::right_aligned(std::move(text), g_area.right_x, character_widths()));
 }
 
 void print_status()
@@ -141,13 +144,13 @@ void print_releases()
     if (!g_list) {
         const int glyphs = displayed_glyphs_limit.get(g_text_engine) - glyphs_for_other_texts;
         g_list = release_page::release_list(
-            release_check::found_releases(), {.widths = character_widths(), .glyphs = glyphs});
+            release_check::found_releases(), {.widths = character_widths(), .glyphs = glyphs, .area = g_area});
     }
     for (const Text& text : *g_list) {
         print(text);
     }
     print({.x = release_page::left_x,
-        .y = footer_y,
+        .y = g_footer_y,
         .tone = Tone::cyan,
         .characters = "github.com/Radioo/dilemma/releases"});
 }
@@ -167,7 +170,7 @@ void on_texts_start(safetyhook::Context&)
     print_releases();
     if (g_held_since) {
         const std::uint64_t seconds = (stay_left_ms(*g_held_since) + ms_per_second - 1) / ms_per_second;
-        print_right({.characters = std::format("START : CONTINUE ({})", seconds)}, footer_y);
+        print_right({.characters = std::format("START : CONTINUE ({})", seconds)}, g_footer_y);
     }
 }
 
@@ -179,9 +182,9 @@ void on_leave(safetyhook::Context& context)
     if (!g_held_since) {
         g_held_since = GetTickCount64();
     }
-    g_left = g_start_pressed() != FALSE || stay_left_ms(*g_held_since) == 0;
+    g_left = g_start_pressed() || stay_left_ms(*g_held_since) == 0;
     if (!g_left) {
-        context.eip = g_stay;
+        game::continue_at(context, g_stay);
     }
 }
 
@@ -196,6 +199,8 @@ bool install(const Layout& layout)
     g_start_pressed = function_at<StartPressed>(game::address(layout.start_pressed));
     g_text_engine = game::address(layout.text_engine);
     g_stay = game::address(layout.stay);
+    g_area = layout.area;
+    g_footer_y = layout.footer_y;
     g_texts_start = game::mid_hook_at(layout.texts_start, on_texts_start);
     g_leave = game::mid_hook_at(layout.leave, on_leave);
     if (!g_texts_start || !g_leave) {

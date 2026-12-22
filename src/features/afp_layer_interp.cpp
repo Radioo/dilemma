@@ -2,12 +2,11 @@
 
 #include "features/afp_frame_writes.h"
 #include "features/afp_halfway.h"
+#include "features/afp_layer_builds.h"
+#include "features/afp_layer_hooks.h"
 #include "features/afp_layer_layout.h"
 #include "features/afp_pose_reads.h"
 #include "hook/game_module.h"
-#include "hook/register_calls.h"
-
-#include <safetyhook.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -18,6 +17,7 @@ namespace dilemma::afp_layer_interp {
 namespace {
 
 using namespace afp_layer_layout;
+using afp_layer_builds::LayerBuild;
 
 struct Swapped {
     std::uintptr_t obj;
@@ -27,8 +27,8 @@ struct Swapped {
 
 std::optional<afp_halfway::HalfwayPoses> g_poses;
 std::vector<Swapped> g_swapped;
-safetyhook::InlineHook g_draw_hook;
-safetyhook::InlineHook g_create_hook;
+const LayerBuild* g_layers = nullptr;
+std::uintptr_t g_libafp = 0;
 UpdateCount g_updates = nullptr;
 
 afp_pose::Pose read_pose(std::uintptr_t obj)
@@ -91,59 +91,78 @@ void restore_objects()
     }
 }
 
-constexpr afp_halfway::Build build{
-    .object{.flags = object::flags,
-        .timeline = object::placed_fields,
-        .frame = object::frame,
-        .stream = object::stream,
-        .character = object::character,
-        .camera = object::camera,
-        .first_child = object::first_child,
-        .next = object::next},
-    .layer{.attributes = layer::attributes,
-        .flags = layer::flags,
-        .speed = layer::speed,
-        .fps = layer::fps,
-        .accumulator = layer::accumulator,
-        .root_clip = layer::root_clip},
-    .tags{.stream_data = code::stream_data,
-        .character_id = code::tag_character_id,
-        .sprite_tags = tags::of_sprite,
-        .stream_tags = tags::of_stream},
-    .read_pose = read_pose,
-    .written_color = written_color,
-    .show_objects = show_objects,
-    .restore_objects = restore_objects,
-};
-
-int __cdecl hooked_draw(std::uintptr_t layer)
+#ifdef _M_X64
+std::uintptr_t stream_data(std::uintptr_t root_clip)
 {
-    afp_halfway::HalfwayPoses& poses = *g_poses;
-    const bool shown = poses.show(layer, g_updates(), PoseUse::shown_on_screen);
-    const int result = register_calls::eax_of_eax_call(g_draw_hook.trampoline().address(), layer);
-    if (shown) {
-        poses.restore();
+    return object::stream.get(root_clip);
+}
+
+bool stream_data_matches()
+{
+    return true;
+}
+#else
+std::uintptr_t stream_data(std::uintptr_t root_clip)
+{
+    using StreamData = std::uintptr_t(__cdecl*)(std::uint32_t stream, const char* caller);
+    return function_at<StreamData>(g_layers->stream_data.address(g_libafp))(object::stream.get(root_clip), "dilemma");
+}
+
+bool stream_data_matches()
+{
+    return g_layers->stream_data.matches(g_libafp);
+}
+#endif
+
+std::uintptr_t stream_tags(std::uintptr_t root_clip)
+{
+    const std::uintptr_t data = stream_data(root_clip);
+    return data != 0 ? data + tags::of_stream : 0;
+}
+
+afp_halfway::Build halfway_build()
+{
+    return {.object{.flags = object::flags,
+                .timeline = object::placed_fields,
+                .frame = object::frame,
+                .character = object::character,
+                .camera = object::camera,
+                .first_child = object::first_child,
+                .next = object::next},
+        .layer{.attributes = layer::attributes,
+            .flags = layer::flags,
+            .speed = layer::speed,
+            .fps = layer::fps,
+            .accumulator = layer::accumulator,
+            .root_clip = layer::root_clip},
+        .tags{.character_id = g_layers->tag_character_id, .sprite_tags = tags::of_sprite, .of_stream = stream_tags},
+        .read_pose = read_pose,
+        .written_color = written_color,
+        .show_objects = show_objects,
+        .restore_objects = restore_objects};
+}
+
+void object_created(std::uintptr_t object)
+{
+    if (g_poses) {
+        g_poses->object_created(object);
     }
-    return result;
 }
 
-__declspec(naked) void draw_thunk()
+bool before_draw(std::uintptr_t layer)
 {
-    __asm {
-        push eax
-        call hooked_draw
-        add esp, 4
-        ret
+    return g_poses && g_poses->show(layer, g_updates(), PoseUse::shown_on_screen);
+}
+
+void after_draw()
+{
+    if (g_poses) {
+        g_poses->restore();
     }
 }
 
-std::uintptr_t __cdecl hooked_create()
-{
-    const auto obj = g_create_hook.ccall<std::uintptr_t>();
-    afp_halfway::HalfwayPoses& poses = *g_poses;
-    poses.object_created(obj);
-    return obj;
-}
+constexpr afp_layer_hooks::Callbacks callbacks{
+    .object_created = object_created, .before_draw = before_draw, .after_draw = after_draw};
 
 }
 
@@ -156,17 +175,19 @@ void frame_advanced(float dt)
 
 bool install(HMODULE libafp_module, UpdateCount updates)
 {
-    const std::uintptr_t libafp = game::module_base(libafp_module);
-    const afp_halfway::HalfwayPoses poses(build, libafp);
-    if (!poses.build_matches() || !code::layer_draw.matches(libafp) || !code::object_create.matches(libafp)) {
+    g_libafp = game::module_base(libafp_module);
+    g_layers = afp_layer_builds::build_of(g_libafp);
+    if (g_layers == nullptr || !stream_data_matches()) {
+        return false;
+    }
+    const afp_halfway::HalfwayPoses poses(halfway_build(), g_libafp);
+    if (!poses.build_matches()) {
         return false;
     }
     g_poses = poses;
     g_updates = updates;
-    g_create_hook = game::inline_hook_address(code::object_create.address(libafp), &hooked_create);
-    g_draw_hook = game::inline_hook_address(code::layer_draw.address(libafp), &draw_thunk);
-    return static_cast<bool>(g_create_hook) && static_cast<bool>(g_draw_hook)
-        && afp_pose_reads::install(libafp, code::pose_query, *g_poses, updates);
+    return afp_layer_hooks::install(g_libafp, *g_layers, callbacks)
+        && afp_pose_reads::install(g_libafp, g_layers->pose_query, *g_poses, updates);
 }
 
 }

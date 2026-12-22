@@ -6,10 +6,6 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "dilemma hooks a 32-bit game and must be built as x86")
-endif()
-
 find_package(safetyhook CONFIG REQUIRED)
 find_package(unofficial-asiosdk CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
@@ -22,7 +18,7 @@ target_include_directories(asio_host
                            PUBLIC $<TARGET_PROPERTY:unofficial::asiosdk::host,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(asio_host PRIVATE /W0)
 
-add_library(dilemma_core STATIC
+set(shared_sources
     src/core/afp_math.cpp
     src/core/afp_frame_tags.cpp
     src/core/afp_pose.cpp
@@ -59,27 +55,44 @@ add_library(dilemma_core STATIC
     src/core/release_notes.cpp
     src/core/release_page.cpp
     src/core/release_version.cpp
-    src/core/rtti.cpp
     src/core/song_clock.cpp
     src/core/offset_text.cpp
     src/core/song_position.cpp
+    src/core/wasapi_emu.cpp
+    src/core/room_poses.cpp
     src/core/song_halves.cpp
     src/core/tick_grid.cpp
-    src/features/afp_clips.cpp
-    src/features/afp_halfway.cpp
-    src/features/afp_layer_interp.cpp
-    src/features/afp_pose_reads.cpp
-    src/features/afp_layers.cpp
     src/features/afp_frame_writes.cpp
+    src/features/afp_halfway.cpp
+    src/features/afp_layer_builds.cpp
+    src/features/afp_layer_interp.cpp
+    src/features/afp_layers.cpp
+    src/features/afp_pose_reads.cpp
+    src/features/boot_version_row.cpp
+    src/features/clip_sprites.cpp
+    src/features/drawn_counters.cpp
+    src/features/placing_steps.cpp
+    src/features/freed_blocks.cpp
+    src/features/machine_handover.cpp
+    src/features/knob_input.cpp
+    src/features/release_check.cpp
+    src/features/release_screen.cpp
+    src/hook/build.cpp
+    src/hook/game_log.cpp
+    src/hook/game_module.cpp
+    src/hook/qpc_wait.cpp
+)
+set(x86_sources
+    src/core/rtti.cpp
+    src/features/afp_clips.cpp
+    src/features/afp_layer_builds_x86.cpp
+    src/features/afp_layer_hooks_x86.cpp
     src/features/amp_volume.cpp
     src/features/asio_device.cpp
-    src/features/boot_version_row.cpp
     src/features/fast_slow_indicator.cpp
-    src/features/freed_blocks.cpp
     src/features/input_hold.cpp
-    src/features/knob_input.cpp
+    src/features/knob_queries_x86.cpp
     src/features/light_patterns.cpp
-    src/features/machine_handover.cpp
     src/features/machine_hold.cpp
     src/features/near_timing.cpp
     src/features/network_pump.cpp
@@ -87,8 +100,6 @@ add_library(dilemma_core STATIC
     src/features/pin_digits.cpp
     src/features/play_offsets.cpp
     src/features/profile_offsets.cpp
-    src/features/release_check.cpp
-    src/features/release_screen.cpp
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp
@@ -131,20 +142,28 @@ add_library(dilemma_core STATIC
     src/games/booth/state_frames.cpp
     src/games/booth/state_holds.cpp
     src/games/booth/status_reads.cpp
+    src/games/gravity_wars/appeal_card_fades.cpp
     src/games/gravity_wars/audio.cpp
     src/games/gravity_wars/clip_followers.cpp
     src/games/gravity_wars/clip_placing_steps.cpp
+    src/games/gravity_wars/counting_draws.cpp
+    src/games/gravity_wars/clip_tints.cpp
     src/games/gravity_wars/song_monitor.cpp
     src/games/gravity_wars/draw_queues.cpp
     src/games/gravity_wars/drawn_once.cpp
     src/games/gravity_wars/early_presses.cpp
+    src/games/gravity_wars/chart_effects.cpp
+    src/games/gravity_wars/edition.cpp
+    src/games/gravity_wars/edition_hooks.cpp
     src/games/gravity_wars/frame_loop.cpp
     src/games/gravity_wars/halfway_placements.cpp
+    src/games/gravity_wars/game_timing.cpp
     src/games/gravity_wars/hi_speed_limit.cpp
     src/games/gravity_wars/information_rows.cpp
     src/games/gravity_wars/map_pages.cpp
     src/games/gravity_wars/map_picture.cpp
     src/games/gravity_wars/install.cpp
+    src/games/gravity_wars/lobby_folders.cpp
     src/games/gravity_wars/lobby_jump.cpp
     src/games/gravity_wars/lane_halfway.cpp
     src/games/gravity_wars/menu_motion.cpp
@@ -184,12 +203,51 @@ add_library(dilemma_core STATIC
     src/games/infinite_infection/state_holds.cpp
     src/games/infinite_infection/status_reads.cpp
     src/games/infinite_infection/result_line.cpp
-    src/hook/build.cpp
-    src/hook/game_log.cpp
-    src/hook/game_module.cpp
-    src/hook/qpc_wait.cpp
     src/hook/register_calls.cpp
+    src/features/machine_runs.cpp
+    src/games/installs_x86.cpp
 )
+set(x64_sources
+    src/features/afp_layer_builds_x64.cpp
+    src/features/afp_layer_hooks_x64.cpp
+    src/features/knob_queries_x64.cpp
+    src/games/installs_x64.cpp
+    src/games/vivid_wave/appeal_card_fades.cpp
+    src/games/vivid_wave/audio.cpp
+    src/games/vivid_wave/clip_placing_steps.cpp
+    src/games/vivid_wave/counting_draws.cpp
+    src/games/vivid_wave/chart_effects.cpp
+    src/games/vivid_wave/clip_followers.cpp
+    src/games/vivid_wave/draw_queues.cpp
+    src/games/vivid_wave/drawn_once.cpp
+    src/games/vivid_wave/early_presses.cpp
+    src/games/vivid_wave/frame_loop.cpp
+    src/games/vivid_wave/generator_rows.cpp
+    src/games/vivid_wave/room_slides.cpp
+    src/games/vivid_wave/sprite_points.cpp
+    src/games/vivid_wave/halfway_placements.cpp
+    src/games/vivid_wave/hi_speed_limit.cpp
+    src/games/vivid_wave/install.cpp
+    src/games/vivid_wave/lane_halfway.cpp
+    src/games/vivid_wave/live2d_halfway.cpp
+    src/games/vivid_wave/lobby_jump.cpp
+    src/games/vivid_wave/menu_motion.cpp
+    src/games/vivid_wave/menu_motions.cpp
+    src/games/vivid_wave/menu_replay_holds.cpp
+    src/games/vivid_wave/result_fade.cpp
+    src/games/vivid_wave/sliding_panels.cpp
+    src/games/vivid_wave/screen_changes.cpp
+    src/games/vivid_wave/second_poll.cpp
+    src/games/vivid_wave/second_song_update.cpp
+    src/games/vivid_wave/second_update.cpp
+    src/games/vivid_wave/song_monitor.cpp
+    src/games/vivid_wave/text_lines.cpp
+)
+set(arch_sources ${x86_sources})
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(arch_sources ${x64_sources})
+endif()
+add_library(dilemma_core STATIC ${shared_sources} ${arch_sources})
 set(version_dir "${CMAKE_BINARY_DIR}/generated")
 add_custom_target(dilemma_version
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DOUTPUT_DIR=${version_dir}"
@@ -218,12 +276,11 @@ add_custom_command(
 add_custom_target(dilemma_ini ALL DEPENDS "${CMAKE_BINARY_DIR}/dilemma.ini")
 
 enable_testing()
-add_executable(dilemma_tests
+set(test_sources
     tests/afp_math_test.cpp
     tests/afp_pose_test.cpp
     tests/afp_clip_params_test.cpp
     tests/clip_follow_test.cpp
-    tests/closed_screens_test.cpp
     tests/vertex_colors_test.cpp
     tests/written_colors_test.cpp
     tests/used_draws_test.cpp
@@ -231,50 +288,63 @@ add_executable(dilemma_tests
     tests/afp_frame_tags_test.cpp
     tests/support/afp_timeline.cpp
     tests/approach_test.cpp
-    tests/boundary_test.cpp
     tests/carried_request_test.cpp
     tests/config_test.cpp
     tests/cue_repeats_test.cpp
     tests/cut_rects_test.cpp
-    tests/demo_end_test.cpp
     tests/device_clock_test.cpp
     tests/dsound_emu_test.cpp
-    tests/frame_start_reads_test.cpp
     tests/keypad_presses_test.cpp
     tests/knob_filter_test.cpp
     tests/glide_test.cpp
     tests/menu_poses_test.cpp
     tests/glyph_line_test.cpp
     tests/lobby_songs_test.cpp
-    tests/machine_handover_test.cpp
-    tests/machine_hold_test.cpp
     tests/ring_view_test.cpp
     tests/song_tick_test.cpp
     tests/song_watch_test.cpp
     tests/sort_dial_test.cpp
-    tests/switch_holds_test.cpp
-    tests/step_holds_test.cpp
-    tests/task_attaches_test.cpp
-    tests/rtti_test.cpp
     tests/menu_ticks_test.cpp
-    tests/near_timing_test.cpp
     tests/output_pairs_test.cpp
-    tests/play_offsets_test.cpp
-    tests/register_calls_test.cpp
-    tests/relocations_test.cpp
     tests/release_feed_test.cpp
     tests/release_notes_test.cpp
     tests/release_page_test.cpp
     tests/release_version_test.cpp
-    tests/resumed_tasks_test.cpp
     tests/song_clock_test.cpp
     tests/offset_text_test.cpp
-    tests/play_offsets_follow_test.cpp
     tests/song_position_test.cpp
+    tests/wasapi_emu_test.cpp
+    tests/placing_steps_test.cpp
+    tests/drawn_counters_test.cpp
+    tests/room_poses_test.cpp
+    tests/saved_ranges_test.cpp
     tests/song_halves_test.cpp
     tests/tick_grid_test.cpp
-    tests/tick_units_test.cpp
 )
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    list(APPEND test_sources
+        tests/closed_screens_test.cpp
+        tests/boundary_test.cpp
+        tests/demo_end_test.cpp
+        tests/edition_test.cpp
+        tests/saved_bytes_test.cpp
+        tests/frame_start_reads_test.cpp
+        tests/machine_handover_test.cpp
+        tests/machine_hold_test.cpp
+        tests/switch_holds_test.cpp
+        tests/step_holds_test.cpp
+        tests/task_attaches_test.cpp
+        tests/near_timing_test.cpp
+        tests/play_offsets_test.cpp
+        tests/register_calls_test.cpp
+        tests/relocations_test.cpp
+        tests/rtti_test.cpp
+        tests/resumed_tasks_test.cpp
+        tests/play_offsets_follow_test.cpp
+        tests/tick_units_test.cpp
+    )
+endif()
+add_executable(dilemma_tests ${test_sources})
 target_include_directories(dilemma_tests PRIVATE tests)
 target_link_libraries(dilemma_tests PRIVATE dilemma_core Catch2::Catch2WithMain)
 include(Catch)

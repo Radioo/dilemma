@@ -2,7 +2,7 @@
 
 #include "core/knob_filter.h"
 #include "core/menu_ticks.h"
-#include "features/input_hold.h"
+#include "features/knob_queries.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -17,10 +17,11 @@ namespace {
 constexpr int knobs = 4;
 
 namespace cPadTickVol {
-constexpr Field<std::uint8_t> enabled{0x04};
-constexpr Field<std::int32_t> knob{0x08};
-constexpr Field<std::int32_t> counts_per_tick{0x0C};
-constexpr Field<std::int32_t> ticks{0x1C};
+constexpr std::uintptr_t base_size = 2 * sizeof(std::uintptr_t);
+constexpr Field<std::uint8_t> enabled{sizeof(std::uintptr_t)};
+constexpr Field<std::int32_t> knob{base_size};
+constexpr Field<std::int32_t> counts_per_tick{base_size + 0x04};
+constexpr Field<std::int32_t> ticks{base_size + 0x14};
 }
 
 constexpr int menu_knobs = 2;
@@ -50,14 +51,13 @@ struct State {
     int held_updates = 0;
 };
 
-using KfcaPoll = void(__thiscall*)(std::uintptr_t device);
+using DevicePoll = void(__thiscall*)(std::uintptr_t device);
 
-KfcaPoll g_poll = nullptr;
+DevicePoll g_poll = nullptr;
 FramesPerUpdate g_frames_per_update = nullptr;
+ReadingsHeld g_readings_held = nullptr;
 Field<std::uint16_t> g_knobs_now{};
 Field<std::uint16_t> g_knobs_before{};
-safetyhook::InlineHook g_knob_delta_hook;
-safetyhook::InlineHook g_knob_delta_quarter_hook;
 State g_state;
 State g_before_poll_ahead;
 bool g_polling_ahead = false;
@@ -102,11 +102,11 @@ void count_menu_ticks(MenuKnob& menu, std::int64_t now_ms, int position, int fra
     }
 }
 
-void __fastcall hooked_kfca_poll(std::uintptr_t device, void*)
+void __fastcall hooked_poll(std::uintptr_t device, void*)
 {
     g_poll(device);
     game_log::on_game_thread();
-    if (input_hold::held()) {
+    if (g_readings_held()) {
         hold_knobs();
         ++g_state.held_updates;
         return;
@@ -141,38 +141,16 @@ const Knob& knob_at(int index)
     return g_state.knobs[index < knobs ? index : knobs - 1];
 }
 
-int __cdecl knob_delta(std::uintptr_t, int index)
-{
-    return knob_at(index).delta;
 }
 
-int __cdecl knob_delta_quarter(std::uintptr_t, int index)
+int delta(int knob)
 {
-    return knob_at(index).quarter;
+    return knob_at(knob).delta;
 }
 
-__declspec(naked) void knob_delta_thunk()
+int delta_quarter(int knob)
 {
-    __asm {
-        push eax
-        push ecx
-        call knob_delta
-        add esp, 8
-        ret
-    }
-}
-
-__declspec(naked) void knob_delta_quarter_thunk()
-{
-    __asm {
-        push eax
-        push ecx
-        call knob_delta_quarter
-        add esp, 8
-        ret
-    }
-}
-
+    return knob_at(knob).quarter;
 }
 
 int menu_ticks(int knob, TickSize size)
@@ -194,20 +172,25 @@ void undo_poll_ahead()
     }
 }
 
-bool install(const Sites& sites, FramesPerUpdate frames_per_update)
+bool never_held()
 {
-    if (!game::matches(sites.kfca_poll_slot) || !game::matches(sites.knob_delta)
-        || !game::matches(sites.knob_delta_quarter) || !game::matches(sites.tick_vol_update_slot)) {
+    return false;
+}
+
+bool install(const Sites& sites, FramesPerUpdate frames_per_update, ReadingsHeld readings_held)
+{
+    const knob_queries::Sites queries{.delta = sites.knob_delta, .delta_quarter = sites.knob_delta_quarter};
+    if (!game::matches(sites.poll_slot) || !knob_queries::matches(queries)
+        || !game::matches(sites.tick_vol_update_slot)) {
         return false;
     }
     g_frames_per_update = frames_per_update;
+    g_readings_held = readings_held;
     g_knobs_now = sites.knobs_now;
     g_knobs_before = sites.knobs_before;
-    g_knob_delta_hook = game::inline_hook_at(sites.knob_delta, &knob_delta_thunk);
-    g_knob_delta_quarter_hook = game::inline_hook_at(sites.knob_delta_quarter, &knob_delta_quarter_thunk);
-    g_poll = function_at<KfcaPoll>(game::address(sites.kfca_poll_slot.target_rva));
-    return game::replace_pointer(sites.tick_vol_update_slot, &hooked_tick_vol_update)
-        && game::replace_pointer(sites.kfca_poll_slot, &hooked_kfca_poll);
+    g_poll = function_at<DevicePoll>(game::address(sites.poll_slot.target_rva));
+    return knob_queries::install(queries) && game::replace_pointer(sites.tick_vol_update_slot, &hooked_tick_vol_update)
+        && game::replace_pointer(sites.poll_slot, &hooked_poll);
 }
 
 }

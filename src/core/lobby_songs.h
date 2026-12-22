@@ -28,6 +28,6 @@ using PlayableDifficulties = std::array<bool, difficulty_count>;
 [[nodiscard]] LobbyTarget next_lobby(
     std::span<const std::uint32_t> list, std::optional<std::size_t> cursor, std::span<const std::uint32_t> lobby_songs);
 
-[[nodiscard]] std::optional<std::size_t> listed_difficulty(std::size_t wanted, const PlayableDifficulties& playable);
+[[nodiscard]] std::optional<std::size_t> listed_difficulty(std::size_t wanted, std::span<const bool> playable);
 
 }

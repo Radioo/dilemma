@@ -123,5 +123,7 @@ TEST_CASE("a song is listed on the wanted difficulty or the next lower playable 
     CHECK(dilemma::listed_difficulty(1, no_fourth) == 1);
     CHECK(dilemma::listed_difficulty(3, no_fourth) == 2);
     CHECK(dilemma::listed_difficulty(0, only_third) == 2);
+    constexpr std::array only_fifth{false, false, false, false, true};
+    CHECK(dilemma::listed_difficulty(1, only_fifth) == 4);
     CHECK(dilemma::listed_difficulty(2, {}) == std::nullopt);
 }

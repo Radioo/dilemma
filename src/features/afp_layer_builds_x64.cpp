@@ -1,0 +1,33 @@
+#include "features/afp_layer_builds.h"
+
+#include <array>
+#include <span>
+
+namespace dilemma::afp_layer_builds {
+
+namespace {
+
+constexpr std::array builds{
+    LayerBuild{.timestamp = 0x5E72DF6E,
+        .clip_lookup{0x49830, {0x8B, 0xC1, 0x25, 0xFF, 0xFF}},
+        .tag_character_id{0x18390, {0xE9, 0xEB, 0xFE, 0xFF, 0xFF}},
+        .layer_draw{0x9D20, {0x4C, 0x8B, 0xDC, 0x55, 0x53}},
+        .object_create{0x49808, {0x48, 0x83, 0xC4, 0x20, 0x5B}},
+        .clip_write{0x2327A, {0x44, 0x8B, 0x44, 0x24, 0x58}},
+        .pose_query{.layer_entered{0x2579A, {0x44, 0x8B, 0x44, 0x24, 0x58}},
+            .mode_on_stack = 0x58,
+            .answered{0x257C5, {0x48, 0x8D, 0x4C, 0x24, 0x20}},
+            .current_layer{0xE2120},
+            .bounds_cache{{.changes_seen{0x10E}, .changes{0xE213E}}}},
+        .layer_tables{0xE2110},
+        .layer_table_sizes{0xE2130}},
+};
+
+}
+
+std::span<const LayerBuild> known_builds()
+{
+    return builds;
+}
+
+}

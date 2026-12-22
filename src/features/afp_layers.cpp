@@ -1,6 +1,7 @@
 #include "features/afp_layers.h"
 
 #include "core/memory.h"
+#include "features/afp_layer_builds.h"
 #include "features/afp_layer_layout.h"
 
 #include <array>
@@ -10,21 +11,20 @@ namespace dilemma::afp_layers {
 
 namespace {
 
-namespace module = afp_layer_layout::module;
 namespace layer = afp_layer_layout::layer;
-
-constexpr unsigned kind_shift = 27;
-constexpr std::uint32_t kind_mask = 0xF;
-constexpr std::uint32_t slot_mask = 0xFFFF;
 
 }
 
 std::uintptr_t layer_of(std::uintptr_t libafp, std::uint32_t id)
 {
-    const std::array<std::uintptr_t, 2> tables = module::layer_tables.get(libafp);
-    const std::array<std::uint16_t, 2> sizes = module::layer_table_sizes.get(libafp);
-    const std::uint32_t table = ((id >> kind_shift) & kind_mask) - 1;
-    const std::uint32_t slot = id & slot_mask;
+    const afp_layer_builds::LayerBuild* const build = afp_layer_builds::build_of(libafp);
+    if (build == nullptr) {
+        return 0;
+    }
+    const std::array<std::uintptr_t, 2> tables = build->layer_tables.get(libafp);
+    const std::array<std::uint16_t, 2> sizes = build->layer_table_sizes.get(libafp);
+    const std::uint32_t table = ((id >> layer::id_table_shift) & layer::id_table_mask) - 1;
+    const std::uint32_t slot = id & layer::id_slot_mask;
     if (table >= tables.size() || slot >= sizes.at(table)) {
         return 0;
     }

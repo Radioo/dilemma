@@ -1,9 +1,7 @@
 #include "dllmain.h"
 
 #include "core/config.h"
-#include "games/booth/install.h"
-#include "games/gravity_wars/install.h"
-#include "games/infinite_infection/install.h"
+#include "games/installs.h"
 #include "hook/build.h"
 #include "hook/game_module.h"
 
@@ -35,18 +33,7 @@ void install(HMODULE self, HMODULE game_module)
         return;
     }
     game::attach(soundvoltex);
-    const Config config = load_config(ini);
-    switch (*build) {
-    case Build::booth:
-        booth::install(config);
-        break;
-    case Build::infinite_infection:
-        infinite_infection::install(config);
-        break;
-    case Build::gravity_wars:
-        gravity_wars::install(config);
-        break;
-    }
+    install_build(*build, load_config(ini));
 }
 
 DWORD WINAPI install_once_loaded(LPVOID self)

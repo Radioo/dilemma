@@ -36,11 +36,17 @@ public:
     [[nodiscard]] std::uintptr_t descriptor();
 
 private:
+    struct Descriptor {
+        std::array<std::uint32_t, 2> before_pointers{};
+        std::uintptr_t tags = 0;
+        std::uintptr_t header = 0;
+    };
+
     std::deque<std::vector<std::uint8_t>> m_records;
-    std::vector<std::uint32_t> m_tags;
+    std::vector<std::uintptr_t> m_tags;
     std::vector<std::uint32_t> m_frames;
     std::vector<std::uint32_t> m_header;
-    std::array<std::uint32_t, 4> m_descriptor{};
+    Descriptor m_descriptor{};
 };
 
 }

@@ -42,6 +42,7 @@ struct State {
     Render render;
     long frames = 0;
     int outputs = 0;
+    int channels = output_pairs::stereo_outputs;
     std::array<ASIOBufferInfo, output_pairs::all_outputs> buffers{};
     std::array<ASIOSampleType, output_pairs::all_outputs> types{};
     std::array<std::atomic<float>, output_pairs::pair_count> gains{};
@@ -163,11 +164,12 @@ void render_block(long index)
     g_state.render(
         g_state.mix.data(), static_cast<std::size_t>(g_state.frames), g_state.block_qpc.load() + g_state.latency_qpc);
     const output_pairs::PairGains gains = current_gains();
+    const output_pairs::Mix mix{.samples = g_state.mix, .channels = g_state.channels};
     for (int output = 0; output < g_state.outputs; ++output) {
         void* out = g_state.buffers[output].buffers[index];
         for (long frame = 0; frame < g_state.frames; ++frame) {
-            convert(output_pairs::sample(g_state.mix, static_cast<std::size_t>(frame), output, gains),
-                g_state.types[output], out, frame);
+            convert(output_pairs::sample(mix, static_cast<std::size_t>(frame), output, gains), g_state.types[output],
+                out, frame);
         }
     }
     if (g_state.output_ready) {
@@ -295,6 +297,9 @@ std::optional<BufferSizes> configure_format(OpenJob& job)
     if (g_state.outputs == 0) {
         return std::nullopt;
     }
+    if (g_state.outputs == output_pairs::all_outputs) {
+        g_state.channels = job.request.separate_channels;
+    }
     if (ASIOCanSampleRate(sample_rate) != ASE_OK || ASIOSetSampleRate(sample_rate) != ASE_OK) {
         job.log.emplace_back("asio: the driver refuses 44100 Hz");
         return std::nullopt;
@@ -342,7 +347,7 @@ long start_render_thread(long preferred)
     QueryPerformanceFrequency(&frequency);
     g_state.latency_qpc = std::llround(output_latency * static_cast<double>(frequency.QuadPart) / sample_rate);
     g_state.device_clock.emplace(frequency.QuadPart, sample_rate);
-    g_state.mix.assign(static_cast<std::size_t>(preferred * output_pairs::pair_channels), 0.0f);
+    g_state.mix.assign(static_cast<std::size_t>(preferred * g_state.channels), 0.0f);
     g_state.switched = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_state.done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (HANDLE thread = CreateThread(nullptr, 0, render_thread, nullptr, 0, nullptr)) {
@@ -374,7 +379,7 @@ bool open_driver(OpenJob& job)
     if (!sizes || !create_buffers(job, sizes->preferred)) {
         return false;
     }
-    if (g_state.outputs == output_pairs::stereo_outputs) {
+    if (g_state.outputs == output_pairs::stereo_outputs || g_state.channels > output_pairs::stereo_outputs) {
         set_gains(full_gains);
     }
     const long output_latency = start_render_thread(sizes->preferred);
@@ -406,7 +411,7 @@ void set_gains(const output_pairs::PairGains& gains)
     }
 }
 
-int open(const Request& request, Render render, const Log& log)
+Opened open(const Request& request, Render render, const Log& log)
 {
     g_state.render = std::move(render);
     OpenJob job;
@@ -418,7 +423,10 @@ int open(const Request& request, Render render, const Log& log)
     for (const std::string& line : job.log) {
         log(line);
     }
-    return job.ok ? g_state.outputs : 0;
+    if (!job.ok) {
+        return {};
+    }
+    return {.outputs = g_state.outputs, .channels = g_state.channels, .frames = g_state.frames};
 }
 
 }

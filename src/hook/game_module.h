@@ -62,6 +62,13 @@ template <typename Fn>
 
 template <typename Fn>
     requires std::is_function_v<Fn>
+[[nodiscard]] std::uintptr_t code_address(Fn* function)
+{
+    return reinterpret_cast<std::uintptr_t>(function);
+}
+
+template <typename Fn>
+    requires std::is_function_v<Fn>
 [[nodiscard]] safetyhook::InlineHook inline_hook_at(const CodeSite& site, Fn* destination)
 {
     return inline_hook_at(site, const_cast<void*>(code_pointer(destination)));

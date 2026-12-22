@@ -25,6 +25,17 @@ __declspec(naked) void esi_plus_one()
     }
 }
 
+__declspec(naked) void half_of_the_int_at_esi()
+{
+    __asm {
+        fild dword ptr [esi]
+        fld1
+        fadd st(0), st(0)
+        fdivp st(1), st(0)
+        ret
+    }
+}
+
 __declspec(naked) void edx_esi_argument_digits()
 {
     __asm {
@@ -122,6 +133,14 @@ TEST_CASE("a call with eax returns the eax the called code left")
 TEST_CASE("a call with esi returns the eax the called code left")
 {
     CHECK(dilemma::register_calls::eax_of_esi_call(code_address(&esi_plus_one), 41) == 42);
+}
+
+TEST_CASE("a call with esi returns the st0 the called code left")
+{
+    const int seven = 7;
+    const double half
+        = dilemma::register_calls::st0_of_esi_call(code_address(&half_of_the_int_at_esi), dilemma::address_of(&seven));
+    CHECK(half == 3.5);
 }
 
 TEST_CASE("a call with edx, esi and one argument the callee pops returns the st0 the called code left")

@@ -9,6 +9,7 @@ namespace dilemma::gravity_wars::map_pages {
 void start_frame();
 void forget_freed(std::uintptr_t block, std::size_t size);
 void show_half_a_frame_ahead();
+void draw_labels_again();
 void show_frame_again();
 
 }

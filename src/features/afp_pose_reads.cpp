@@ -2,6 +2,7 @@
 
 #include "core/afp_clip_params.h"
 #include "hook/game_module.h"
+#include "hook/stack_values.h"
 
 #include <safetyhook.hpp>
 
@@ -38,14 +39,14 @@ void measure_again(const State& state, std::uintptr_t clip)
 void on_layer_entered(safetyhook::Context& ctx)
 {
     State& state = *g_state;
-    const auto mode = read<std::uint32_t>(ctx.esp + state.query.mode_on_stack);
+    const auto mode = game::stack_value<std::uint32_t>(ctx, state.query.mode_on_stack);
     const bool bounds = afp_clip_params::reads_bounds(mode);
     if (bounds || afp_clip_params::reads_global_pose(mode)) {
         state.shown = state.poses->show(
             state.query.current_layer.get(state.libafp), state.updates(), PoseUse::measured_by_game);
     }
     if (bounds && state.shown) {
-        state.stale_clip = ctx.ebp;
+        state.stale_clip = clip_in(state.query.clip_register, ctx);
         measure_again(state, state.stale_clip);
     }
 }
@@ -62,6 +63,18 @@ void on_answered(safetyhook::Context&)
 }
 
 }
+
+#ifdef _M_X64
+std::uintptr_t clip_in(ClipRegister, const safetyhook::Context& ctx)
+{
+    return ctx.rbx;
+}
+#else
+std::uintptr_t clip_in(ClipRegister clip_register, const safetyhook::Context& ctx)
+{
+    return clip_register == ClipRegister::ebx ? ctx.ebx : ctx.ebp;
+}
+#endif
 
 bool install(std::uintptr_t libafp, const Query& query, afp_halfway::HalfwayPoses& poses, UpdateCount updates)
 {

@@ -3,17 +3,16 @@
 #include "core/units.h"
 #include "features/machine_handover.h"
 
+#include <cstddef>
 #include <utility>
 
 namespace dilemma::afp_halfway {
 
 namespace {
 
-using StreamData = std::uintptr_t(__cdecl*)(std::uint32_t stream, const char* caller);
 using CharacterId = std::uint32_t(__cdecl*)(std::uintptr_t character);
 
 constexpr std::uint32_t no_character = 0xFFFF;
-constexpr const char* caller_name = "dilemma";
 
 namespace layer_attribute {
 constexpr std::uint32_t frozen = 0x40;
@@ -40,7 +39,7 @@ constexpr std::uint32_t scale_or_rotation_locked = 0x18;
 }
 
 namespace sprite {
-constexpr Field<std::uintptr_t> data{0x08};
+constexpr Field<std::uintptr_t> data{2 * sizeof(std::uintptr_t)};
 }
 
 namespace camera {
@@ -60,6 +59,18 @@ void swap_cameras(std::vector<CameraTarget>& cameras)
     }
 }
 
+afp_pose::Pose held_color(const afp_pose::Pose& from, const afp_pose::Pose& next, bool opacity_follows)
+{
+    constexpr std::size_t opacity = 3;
+    afp_pose::Pose held = next;
+    held.has_color = from.has_color;
+    held.color = from.color;
+    if (opacity_follows && from.has_color) {
+        held.color[opacity] = next.has_color ? next.color[opacity] : afp_pose::identity_color[opacity];
+    }
+    return held;
+}
+
 }
 
 HalfwayPoses::HalfwayPoses(const Build& build, std::uintptr_t libafp) : m_build(build), m_libafp(libafp)
@@ -68,7 +79,7 @@ HalfwayPoses::HalfwayPoses(const Build& build, std::uintptr_t libafp) : m_build(
 
 bool HalfwayPoses::build_matches() const
 {
-    return m_build.tags.stream_data.matches(m_libafp) && m_build.tags.character_id.matches(m_libafp);
+    return m_build.tags.character_id.matches(m_libafp);
 }
 
 void HalfwayPoses::frame_advanced(float dt)
@@ -138,9 +149,7 @@ Targets HalfwayPoses::targets(std::uintptr_t layer, std::uint64_t update)
 std::uintptr_t HalfwayPoses::tags_of(std::uintptr_t clip) const
 {
     if ((m_build.object.flags.get(clip) & object_flag::stream_root) != 0) {
-        const auto stream_data = function_at<StreamData>(m_build.tags.stream_data.address(m_libafp));
-        const std::uintptr_t data = stream_data(m_build.object.stream.get(clip), caller_name);
-        return data != 0 ? data + m_build.tags.stream_tags : 0;
+        return m_build.tags.of_stream(clip);
     }
     const std::uintptr_t character = m_build.object.character.get(clip);
     if (character == 0 || afp_frame_tags::tag_type(character) != afp_frame_tags::sprite_tag) {
@@ -219,8 +228,7 @@ afp_pose::Pose HalfwayPoses::halfway_pose(
     }
     afp_pose::Pose to = next;
     if (written.held) {
-        to.has_color = from.has_color;
-        to.color = from.color;
+        to = held_color(from, next, written.opacity_follows);
     }
     return to == from ? from : afp_pose::lerp(from, to, units::half);
 }

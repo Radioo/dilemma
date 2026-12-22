@@ -18,7 +18,7 @@ void WrittenColors::start_second_update()
     m_phase = Phase::second_update;
 }
 
-void WrittenColors::written(std::uint32_t clip, const PlacedColor& before)
+void WrittenColors::written(std::uint32_t clip, const PlacedColor& before, ColorWrite kind)
 {
     Write& write = m_writes[clip];
     if (m_phase != Phase::drawing) {
@@ -26,6 +26,7 @@ void WrittenColors::written(std::uint32_t clip, const PlacedColor& before)
     } else if (!write.before_drawing) {
         write.before_drawing = before;
     }
+    write.tint = kind == ColorWrite::tint;
 }
 
 WrittenColors::Choice WrittenColors::choose(std::uint32_t clip, PoseUse use) const
@@ -34,10 +35,13 @@ WrittenColors::Choice WrittenColors::choose(std::uint32_t clip, PoseUse use) con
     if (found == m_writes.end()) {
         return {};
     }
+    const Write& write = found->second;
     if (use == PoseUse::shown_on_screen) {
-        return {.held = true};
+        return {.held = true, .opacity_follows = write.tint};
     }
-    return {.from = found->second.before_drawing, .held = found->second.held_when_measured};
+    return {.from = write.before_drawing,
+        .held = write.held_when_measured,
+        .opacity_follows = write.held_when_measured && write.tint};
 }
 
 }

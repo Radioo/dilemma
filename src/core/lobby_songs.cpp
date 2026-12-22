@@ -54,7 +54,7 @@ LobbyTarget next_lobby(
     return {};
 }
 
-std::optional<std::size_t> listed_difficulty(std::size_t wanted, const PlayableDifficulties& playable)
+std::optional<std::size_t> listed_difficulty(std::size_t wanted, std::span<const bool> playable)
 {
     for (std::size_t step = 0; step < playable.size(); ++step) {
         const std::size_t difficulty = (wanted + playable.size() - step) % playable.size();

@@ -2,6 +2,7 @@
 
 #include "core/units.h"
 
+#include <bit>
 #include <cstddef>
 
 namespace dilemma::clip_follow {
@@ -40,6 +41,16 @@ void take_back_half(
     for (std::size_t i = 0; i < Count; ++i) {
         shown[i] -= (frame_end[i] - placed[i]) * units::half;
     }
+}
+
+std::int32_t half_a_step(std::uint32_t frame, std::uint32_t frame_end)
+{
+    return (static_cast<std::int32_t>(frame_end) - static_cast<std::int32_t>(frame)) / 2;
+}
+
+float half_a_real_step(std::uint32_t frame, std::uint32_t frame_end)
+{
+    return (std::bit_cast<float>(frame_end) - std::bit_cast<float>(frame)) * static_cast<float>(units::half);
 }
 
 }
@@ -95,6 +106,31 @@ Placement moved_along(const Placement& shown, const Followed& followed)
             shown.color[channel], frame.color[channel], halfway.color[channel], followed.restyled_after);
     }
     return moved;
+}
+
+void trail_words(std::span<std::uint32_t> halfway, const TrailedWords& words)
+{
+    for (std::size_t i = 0; i < halfway.size(); ++i) {
+        const std::uint32_t frame = words.frame[i];
+        const std::uint32_t frame_end = words.frame_end[i];
+        if (frame == frame_end) {
+            continue;
+        }
+        const float real = std::bit_cast<float>(halfway[i]) - half_a_real_step(frame, frame_end);
+        switch (words.kinds[i]) {
+        case WordKind::kept:
+            break;
+        case WordKind::whole:
+            halfway[i] -= static_cast<std::uint32_t>(half_a_step(frame, frame_end));
+            break;
+        case WordKind::real:
+            halfway[i] = std::bit_cast<std::uint32_t>(real);
+            break;
+        case WordKind::whole_real:
+            halfway[i] = std::bit_cast<std::uint32_t>(whole(real));
+            break;
+        }
+    }
 }
 
 void keep_later_changes(std::span<std::uint32_t> halfway, const PlacedWords& words)

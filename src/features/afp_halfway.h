@@ -16,7 +16,6 @@ struct ObjectLayout {
     Field<std::uint32_t> flags;
     Field<std::uint32_t> timeline;
     Field<std::uint16_t> frame;
-    Field<std::uint32_t> stream;
     Field<std::uintptr_t> character;
     Field<std::uintptr_t> camera;
     Field<std::uintptr_t> first_child;
@@ -33,10 +32,9 @@ struct LayerLayout {
 };
 
 struct TagLayout {
-    CodeSite stream_data;
     CodeSite character_id;
     std::uintptr_t sprite_tags;
-    std::uintptr_t stream_tags;
+    std::uintptr_t (*of_stream)(std::uintptr_t root_clip);
 };
 
 struct ObjectTarget {

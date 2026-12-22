@@ -1,23 +1,52 @@
 #include "games/gravity_wars/song_monitor.h"
 
 #include "core/memory.h"
+#include "games/gravity_wars/edition.h"
 #include "hook/game_module.h"
 #include "hook/register_calls.h"
 
 #include <safetyhook.hpp>
 
 #include <array>
+#include <cstddef>
 
 namespace dilemma::gravity_wars::song_monitor {
 
 namespace {
 
-constexpr CodeSite place_monitor{0x18D10, {0x83, 0xEC, 0x6C, 0x53, 0x8B}};
-constexpr Field<std::int32_t> title_scroll{0xCC};
-constexpr Field<std::uint32_t> picture_quad{0x100};
-constexpr Field<std::uint32_t> title_quad{0x104};
-constexpr game::Global<std::uintptr_t> picture_quads{0x8143BBC};
-constexpr game::Global<std::uintptr_t> title_quads{0x8143BC0};
+constexpr PerEdition<CodeSite> place_monitor{
+    .gravity_wars{0x18D10, {0x83, 0xEC, 0x6C, 0x53, 0x8B}},
+    .heavenly_haven{0x18570, {0x83, 0xEC, 0x74, 0x53, 0x8B}},
+};
+struct ScrollingText {
+    Field<std::int32_t> scroll;
+    Field<std::uint32_t> quad;
+};
+
+struct Layout {
+    Field<std::uint32_t> picture_quad;
+    game::Global<std::uintptr_t> picture_quads;
+    game::Global<std::uintptr_t> text_quads;
+    std::size_t text_count;
+    std::array<ScrollingText, 2> texts;
+};
+
+constexpr PerEdition<Layout> layout{
+    .gravity_wars{
+        .picture_quad{0x100},
+        .picture_quads{0x8143BBC},
+        .text_quads{0x8143BC0},
+        .text_count = 1,
+        .texts{{{.scroll{0xCC}, .quad{0x104}}}},
+    },
+    .heavenly_haven{
+        .picture_quad{0x124},
+        .picture_quads{0x81CCC6C},
+        .text_quads{0x81CCC70},
+        .text_count = 2,
+        .texts{{{.scroll{0xEC}, .quad{0x128}}, {.scroll{0xF0}, .quad{0x12C}}}},
+    },
+};
 constexpr Field<std::uint32_t> quad_count{0x14};
 constexpr Field<std::uintptr_t> first_quad{0x18};
 constexpr std::size_t quad_size = 0x9C;
@@ -28,12 +57,16 @@ struct ShownQuad {
     Quad quad{};
 };
 
+struct ShownText {
+    std::int32_t scroll = 0;
+    ShownQuad quad;
+};
+
 struct Monitor {
     std::uintptr_t object = 0;
     std::uintptr_t clip = 0;
-    std::int32_t title_scroll = 0;
     ShownQuad picture;
-    ShownQuad title;
+    std::array<ShownText, 2> texts;
 };
 
 bool g_recording = false;
@@ -73,10 +106,10 @@ void show_again(const ShownQuad& shown)
 
 bool install()
 {
-    if (!game::matches(place_monitor)) {
+    if (!game::matches(*place_monitor)) {
         return false;
     }
-    g_place_monitor_hook = game::mid_hook_at(place_monitor, on_place_monitor);
+    g_place_monitor_hook = game::mid_hook_at(*place_monitor, on_place_monitor);
     return static_cast<bool>(g_place_monitor_hook);
 }
 
@@ -100,20 +133,25 @@ void show_half_a_frame_ahead()
         return;
     }
     const std::uintptr_t monitor = g_monitor.object;
-    g_monitor.title_scroll = title_scroll.get(monitor);
-    g_monitor.picture = shown_quad(picture_quads.get(), picture_quad.get(monitor));
-    g_monitor.title = shown_quad(title_quads.get(), title_quad.get(monitor));
-    title_scroll.set(monitor, g_monitor.title_scroll - 1);
+    g_monitor.picture = shown_quad(layout->picture_quads.get(), layout->picture_quad.get(monitor));
+    for (std::size_t i = 0; i < layout->text_count; ++i) {
+        const ScrollingText& text = layout->texts[i];
+        g_monitor.texts[i] = {
+            .scroll = text.scroll.get(monitor), .quad = shown_quad(layout->text_quads.get(), text.quad.get(monitor))};
+        text.scroll.set(monitor, g_monitor.texts[i].scroll - 1);
+    }
     register_calls::eax_of_recorded_call(
-        game::address(place_monitor.rva), {.first = monitor, .second = g_monitor.clip});
+        game::address(place_monitor->rva), {.first = monitor, .second = g_monitor.clip});
 }
 
 void show_frame_again()
 {
     if (on_clip()) {
-        title_scroll.set(g_monitor.object, g_monitor.title_scroll);
         show_again(g_monitor.picture);
-        show_again(g_monitor.title);
+        for (std::size_t i = 0; i < layout->text_count; ++i) {
+            layout->texts[i].scroll.set(g_monitor.object, g_monitor.texts[i].scroll);
+            show_again(g_monitor.texts[i].quad);
+        }
     }
 }
 

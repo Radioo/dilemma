@@ -21,7 +21,7 @@ constexpr std::uint32_t camera_tag = 136;
 
 namespace descriptor {
 constexpr Field<std::uintptr_t> records{0x8};
-constexpr Field<std::uintptr_t> header{0xC};
+constexpr Field<std::uintptr_t> header{0x8 + sizeof(std::uintptr_t)};
 }
 
 namespace header {
@@ -32,10 +32,10 @@ constexpr std::uint32_t tag_count_shift = 20;
 }
 
 namespace tag {
-constexpr std::uintptr_t size = 12;
+constexpr std::uintptr_t size = 3 * sizeof(std::uintptr_t);
 constexpr Field<std::uint16_t> type{0x0};
-constexpr Field<std::uintptr_t> record{0x4};
-constexpr Field<std::uintptr_t> long_record{0x8};
+constexpr Field<std::uintptr_t> record{sizeof(std::uintptr_t)};
+constexpr Field<std::uintptr_t> long_record{2 * sizeof(std::uintptr_t)};
 }
 
 namespace remove_record {

@@ -11,9 +11,11 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 $llvmBin = if ($env:DILEMMA_LLVM_BIN) { $env:DILEMMA_LLVM_BIN } else { Join-Path $vs 'VC\Tools\Llvm\x64\bin' }
 $clangTidy = Join-Path $llvmBin 'clang-tidy.exe'
 $tidyConfigs = @('.clang-tidy', 'tests\.clang-tidy') | ForEach-Object { Join-Path $root $_ }
-$buildDir = Join-Path $root 'build'
-$database = Join-Path $buildDir 'compile_commands.json'
-$cacheDir = Join-Path $buildDir 'tidy'
+$builds = @(
+    [pscustomobject]@{ Arch = 'x86'; Directory = Join-Path $root 'build'; Target = 'i686-pc-windows-msvc' }
+    [pscustomobject]@{ Arch = 'x64'; Directory = Join-Path $root 'build-x64'; Target = 'x86_64-pc-windows-msvc' }
+)
+$cacheDir = Join-Path $root 'build\tidy'
 $cleanCache = Join-Path $cacheDir 'tidy-clean.txt'
 $codeDirs = @((Join-Path $root 'src'), (Join-Path $root 'tests'))
 $useCache = -not $Checks -and -not $Fix
@@ -25,9 +27,12 @@ function Test-Stale([string] $target, [string[]] $inputs) {
 }
 
 $configureInputs = @('CMakeLists.txt', 'CMakePresets.json', 'vcpkg.json') | ForEach-Object { Join-Path $root $_ }
-if (Test-Stale $database $configureInputs) {
-    Write-Host 'Building to refresh the compile database'
-    & (Join-Path $PSScriptRoot 'build.ps1') -NoTests
+foreach ($build in $builds) {
+    if (Test-Stale (Join-Path $build.Directory 'compile_commands.json') $configureInputs) {
+        Write-Host "Building $($build.Arch) to refresh the compile database"
+        pwsh -NoProfile -File (Join-Path $PSScriptRoot 'build.ps1') -Arch $build.Arch -NoTests
+        if ($LASTEXITCODE) { throw "$($build.Arch) build failed" }
+    }
 }
 
 function Test-InCodeDirs([string] $path) {
@@ -35,8 +40,18 @@ function Test-InCodeDirs([string] $path) {
     return @($codeDirs | Where-Object { $full.StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
 }
 
-$entries = @(Get-Content $database -Raw | ConvertFrom-Json | Where-Object { Test-InCodeDirs $_.file })
-foreach ($entry in $entries) { $entry.file = [IO.Path]::GetFullPath($entry.file) }
+$entries = [System.Collections.Generic.List[object]]::new()
+$listed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($build in $builds) {
+    $database = Get-Content (Join-Path $build.Directory 'compile_commands.json') -Raw | ConvertFrom-Json
+    foreach ($entry in @($database | Where-Object { Test-InCodeDirs $_.file })) {
+        $entry.file = [IO.Path]::GetFullPath($entry.file)
+        if ($listed.Add($entry.file)) {
+            $entry | Add-Member -NotePropertyName build -NotePropertyValue $build
+            $entries.Add($entry)
+        }
+    }
+}
 
 $texts = @{}
 function Get-Text([string] $path) {
@@ -92,7 +107,7 @@ foreach ($item in @($Path)) { if ($item) { $requested.Add((Resolve-Path $item).P
 $stale = @($entries | Where-Object { -not $clean.Contains($keys[$_.file]) -and (-not $requested.Count -or $requested.Contains($_.file)) })
 Write-Host "clang-tidy: $($stale.Count) of $($entries.Count) files to check"
 
-$baseArguments = @('-p', "`"$buildDir`"", '--quiet', '--use-color=false', '--extra-arg=--target=i686-pc-windows-msvc')
+$baseArguments = @('--quiet', '--use-color=false')
 if ($Checks) { $baseArguments += "--checks=$Checks" }
 if ($Fix) { $baseArguments += '--fix' }
 $throttle = if ($Fix) { 1 } else { [Environment]::ProcessorCount }
@@ -109,7 +124,7 @@ while ($pending.Count -or $running.Count) {
         $entry = $pending.Dequeue()
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $clangTidy
-        $info.Arguments = (@($baseArguments) + "`"$($entry.file)`"") -join ' '
+        $info.Arguments = (@($baseArguments) + '-p' + "`"$($entry.build.Directory)`"" + "--extra-arg=--target=$($entry.build.Target)" + "`"$($entry.file)`"") -join ' '
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
         $info.RedirectStandardOutput = $true

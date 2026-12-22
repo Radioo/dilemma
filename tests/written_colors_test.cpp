@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+using dilemma::ColorWrite;
 using dilemma::PoseUse;
 using dilemma::WrittenColors;
 
@@ -62,4 +63,25 @@ TEST_CASE("a color nobody wrote this frame follows its timeline", "[written_colo
     colors.start_frame();
     CHECK_FALSE(colors.choose(digit, PoseUse::shown_on_screen).held);
     CHECK_FALSE(colors.choose(digit, PoseUse::measured_by_game).from);
+}
+
+TEST_CASE("a tinted clip keeps its tint and fades with its timeline", "[written_colors]")
+{
+    WrittenColors colors;
+    colors.start_frame();
+    colors.written(digit, faded, ColorWrite::tint);
+    colors.start_drawing();
+    colors.start_second_update();
+    CHECK(colors.choose(digit, PoseUse::shown_on_screen).held);
+    CHECK(colors.choose(digit, PoseUse::shown_on_screen).opacity_follows);
+    CHECK(colors.choose(digit, PoseUse::measured_by_game).opacity_follows);
+}
+
+TEST_CASE("a whole color written over a tint stops fading", "[written_colors]")
+{
+    WrittenColors colors;
+    colors.start_frame();
+    colors.written(digit, faded, ColorWrite::tint);
+    colors.written(digit, faded);
+    CHECK_FALSE(colors.choose(digit, PoseUse::shown_on_screen).opacity_follows);
 }

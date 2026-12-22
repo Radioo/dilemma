@@ -13,6 +13,11 @@ enum class PoseUse : std::uint8_t {
     shown_on_screen,
 };
 
+enum class ColorWrite : std::uint8_t {
+    whole,
+    tint,
+};
+
 class WrittenColors {
 public:
     using PlacedColor = std::optional<afp_pose::ColorTransform>;
@@ -20,12 +25,13 @@ public:
     struct Choice {
         std::optional<PlacedColor> from;
         bool held = false;
+        bool opacity_follows = false;
     };
 
     void start_frame();
     void start_drawing();
     void start_second_update();
-    void written(std::uint32_t clip, const PlacedColor& before);
+    void written(std::uint32_t clip, const PlacedColor& before, ColorWrite kind = ColorWrite::whole);
     [[nodiscard]] Choice choose(std::uint32_t clip, PoseUse use) const;
 
 private:
@@ -37,6 +43,7 @@ private:
 
     struct Write {
         bool held_when_measured = false;
+        bool tint = false;
         std::optional<PlacedColor> before_drawing;
     };
 

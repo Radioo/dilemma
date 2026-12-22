@@ -32,6 +32,20 @@ struct PlacedWords {
     std::span<const std::uint32_t> shown;
 };
 
+enum class WordKind : std::uint8_t {
+    kept,
+    whole,
+    real,
+    whole_real,
+};
+
+struct TrailedWords {
+    std::span<const std::uint32_t> frame;
+    std::span<const std::uint32_t> frame_end;
+    std::span<const WordKind> kinds;
+};
+
+void trail_words(std::span<std::uint32_t> halfway, const TrailedWords& words);
 void keep_later_changes(std::span<std::uint32_t> halfway, const PlacedWords& words);
 
 }

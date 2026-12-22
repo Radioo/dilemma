@@ -1,6 +1,7 @@
 #include "games/gravity_wars/map_picture.h"
 
 #include "core/memory.h"
+#include "games/gravity_wars/edition.h"
 #include "hook/game_module.h"
 
 #include <safetyhook.hpp>
@@ -16,9 +17,15 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr game::Global<IDirect3DDevice9*> device{0x86EC260};
-constexpr CodeSite redraw_requested{0xF9037, {0xE8, 0x64, 0x62, 0x0A, 0x00}};
-constexpr CodeSite picture_destroyed{0x19F0E3, {0x8B, 0xF1, 0x89, 0x74, 0x24}};
+constexpr PerEdition<game::Global<IDirect3DDevice9*>> device{.gravity_wars{0x86EC260}, .heavenly_haven{0x87364C0}};
+constexpr PerEdition<CodeSite> redraw_requested{
+    .gravity_wars{0xF9037, {0xE8, 0x64, 0x62, 0x0A, 0x00}},
+    .heavenly_haven{0x1047FD, {0xE8, 0x0E, 0xCB, 0x0D, 0x00}},
+};
+constexpr PerEdition<CodeSite> picture_destroyed{
+    .gravity_wars{0x19F0E3, {0x8B, 0xF1, 0x89, 0x74, 0x24}},
+    .heavenly_haven{0x1E1153, {0x8B, 0xF1, 0x89, 0x74, 0x24}},
+};
 constexpr Field<std::uintptr_t> target{0x8};
 constexpr Field<std::uint8_t> redraws{0x10};
 constexpr Field<IDirect3DSurface9*> target_surface{0xC};
@@ -49,7 +56,7 @@ IDirect3DSurface9* surface()
 
 bool copy(IDirect3DSurface9* from, IDirect3DSurface9* to)
 {
-    return SUCCEEDED(device.get()->StretchRect(from, nullptr, to, nullptr, D3DTEXF_NONE));
+    return SUCCEEDED(device->get()->StretchRect(from, nullptr, to, nullptr, D3DTEXF_NONE));
 }
 
 bool make_frame_copy(IDirect3DSurface9* picture)
@@ -59,7 +66,7 @@ bool make_frame_copy(IDirect3DSurface9* picture)
     }
     D3DSURFACE_DESC desc{};
     return SUCCEEDED(picture->GetDesc(&desc))
-        && SUCCEEDED(device.get()->CreateRenderTarget(desc.Width, desc.Height, desc.Format, desc.MultiSampleType,
+        && SUCCEEDED(device->get()->CreateRenderTarget(desc.Width, desc.Height, desc.Format, desc.MultiSampleType,
             desc.MultiSampleQuality, FALSE, &g_frame, nullptr));
 }
 
@@ -67,11 +74,11 @@ bool make_frame_copy(IDirect3DSurface9* picture)
 
 bool install()
 {
-    if (!game::matches(redraw_requested) || !game::matches(picture_destroyed)) {
+    if (!game::matches(*redraw_requested) || !game::matches(*picture_destroyed)) {
         return false;
     }
-    g_redraw_requested_hook = game::mid_hook_at(redraw_requested, on_redraw_requested);
-    g_picture_destroyed_hook = game::mid_hook_at(picture_destroyed, on_picture_destroyed);
+    g_redraw_requested_hook = game::mid_hook_at(*redraw_requested, on_redraw_requested);
+    g_picture_destroyed_hook = game::mid_hook_at(*picture_destroyed, on_picture_destroyed);
     return g_redraw_requested_hook && g_picture_destroyed_hook;
 }
 

@@ -15,10 +15,10 @@ constexpr std::size_t dword_size = sizeof(std::uint32_t);
 constexpr int entry_type_shift = 12;
 constexpr std::uint16_t entry_offset_mask = 0x0FFF;
 
-const IMAGE_NT_HEADERS32& nt_headers(const std::uint8_t* image)
+const IMAGE_NT_HEADERS& nt_headers(const std::uint8_t* image)
 {
     const auto& dos = *reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
-    return *reinterpret_cast<const IMAGE_NT_HEADERS32*>(image + dos.e_lfanew);
+    return *reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos.e_lfanew);
 }
 
 std::uintptr_t preferred_base(std::uintptr_t base)
@@ -29,7 +29,7 @@ std::uintptr_t preferred_base(std::uintptr_t base)
     }
     std::ifstream file(path.data(), std::ios::binary);
     IMAGE_DOS_HEADER dos{};
-    IMAGE_NT_HEADERS32 nt{};
+    IMAGE_NT_HEADERS nt{};
     if (!file.read(reinterpret_cast<char*>(&dos), sizeof(dos)) || !file.seekg(dos.e_lfanew)
         || !file.read(reinterpret_cast<char*>(&nt), sizeof(nt))) {
         return base;
