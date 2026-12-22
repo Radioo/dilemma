@@ -86,20 +86,24 @@ jobs:
 
       - name: Check the CMake that configured the build
         run: |
-          $configured = (Select-String '^CMAKE_COMMAND:INTERNAL=(.*)$' build\CMakeCache.txt).Matches[0].Groups[1].Value
-          $reported = & $configured --version | Select-Object -First 1
-          if ($reported -ne "cmake version $env:CMAKE_VERSION") { throw "the build was configured by $configured ($reported)" }
+          foreach ($cache in 'build\CMakeCache.txt', 'build-x64\CMakeCache.txt') {
+            $configured = (Select-String '^CMAKE_COMMAND:INTERNAL=(.*)$' $cache).Matches[0].Groups[1].Value
+            $reported = & $configured --version | Select-Object -First 1
+            if ($reported -ne "cmake version $env:CMAKE_VERSION") { throw "$cache was configured by $configured ($reported)" }
+          }
 
       - name: clang-tidy
         run: scripts\tidy.ps1
 
       - name: Check the embedded version
         run: |
-          $info = (Get-Item build\dilemma.dll).VersionInfo
-          "dilemma $($info.ProductVersion) ($($info.FileVersionRaw))"
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $expected = $env:GITHUB_REF_NAME -replace '^v', ''
-            if ($info.ProductVersion -ne $expected) { throw "dilemma.dll says $($info.ProductVersion), the tag says $expected" }
+          foreach ($dll in 'build\dilemma.dll', 'build-x64\dilemma.dll') {
+            $info = (Get-Item $dll).VersionInfo
+            "$dll $($info.ProductVersion) ($($info.FileVersionRaw))"
+            if ($env:GITHUB_REF_TYPE -eq 'tag') {
+              $expected = $env:GITHUB_REF_NAME -replace '^v', ''
+              if ($info.ProductVersion -ne $expected) { throw "$dll says $($info.ProductVersion), the tag says $expected" }
+            }
           }
 
       - uses: actions/upload-artifact@v7
@@ -109,4 +113,13 @@ jobs:
             build/dilemma.dll
             build/dilemma.ini
             build/dilemma.pdb
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dilemma-x64
+          path: |
+            build-x64/dilemma.dll
+            build-x64/dilemma.ini
+            build-x64/dilemma.pdb
           if-no-files-found: error

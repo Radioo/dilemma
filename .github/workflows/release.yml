@@ -21,17 +21,28 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: dilemma
+          path: x86
 
-      - name: Pack the release zip
+      - uses: actions/download-artifact@v8
+        with:
+          name: dilemma-x64
+          path: x64
+
+      - name: Pack the release zips
         run: |
-          zip "dilemma-$GITHUB_REF_NAME.zip" dilemma.dll dilemma.ini
-          test "$(zipinfo -1 "dilemma-$GITHUB_REF_NAME.zip" | sort | tr '\n' ' ')" = "dilemma.dll dilemma.ini "
+          for arch in x86 x64; do
+            package="$PWD/dilemma-$GITHUB_REF_NAME-$arch.zip"
+            (cd "$arch" && zip "$package" dilemma.dll dilemma.ini)
+            test "$(zipinfo -1 "$package" | sort | tr '\n' ' ')" = "dilemma.dll dilemma.ini "
+            mv "$arch/dilemma.pdb" "dilemma-$arch.pdb"
+          done
 
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" "dilemma-$GITHUB_REF_NAME.zip" dilemma.pdb
+          gh release create "$GITHUB_REF_NAME"
+          "dilemma-$GITHUB_REF_NAME-x86.zip" "dilemma-$GITHUB_REF_NAME-x64.zip" dilemma-x86.pdb dilemma-x64.pdb
           --repo "$GITHUB_REPOSITORY"
           --title "dilemma $GITHUB_REF_NAME"
           --generate-notes
