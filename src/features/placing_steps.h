@@ -22,19 +22,36 @@ struct KindRange {
     clip_follow::WordKind kind;
 };
 
+constexpr WordKinds with(WordKinds kinds, const KindRange& range)
+{
+    std::ranges::fill(std::span{kinds}.subspan(range.first, range.count), range.kind);
+    return kinds;
+}
+
 template <std::size_t Count> constexpr WordKinds kinds_of(const std::array<KindRange, Count>& ranges)
 {
     WordKinds kinds{};
     for (const KindRange& range : ranges) {
-        std::ranges::fill(std::span{kinds}.subspan(range.first, range.count), range.kind);
+        kinds = with(kinds, range);
     }
     return kinds;
 }
 
-constexpr WordKinds font_kinds = kinds_of(
-    std::array{KindRange{0, 2, clip_follow::WordKind::whole_real}, KindRange{4, 8, clip_follow::WordKind::real}});
-constexpr WordKinds text_kinds = kinds_of(std::array{KindRange{0, 2, clip_follow::WordKind::whole},
-    KindRange{5, 1, clip_follow::WordKind::real}, KindRange{8, 1, clip_follow::WordKind::real}});
+constexpr WordKinds font_kinds = kinds_of(std::array{
+    KindRange{0, 2, clip_follow::WordKind::whole_real},
+    KindRange{4, 3, clip_follow::WordKind::real},
+    KindRange{8, 4, clip_follow::WordKind::real},
+    KindRange{16, 1, clip_follow::WordKind::kept},
+    KindRange{18, 4, clip_follow::WordKind::kept},
+    KindRange{22, 1, clip_follow::WordKind::kept},
+});
+constexpr KindRange own_font_color{8, 3, clip_follow::WordKind::not_placed};
+constexpr WordKinds text_kinds = kinds_of(std::array{
+    KindRange{0, 2, clip_follow::WordKind::whole},
+    KindRange{5, 1, clip_follow::WordKind::real},
+    KindRange{8, 1, clip_follow::WordKind::real},
+});
+constexpr KindRange own_text_width_limit{8, 1, clip_follow::WordKind::not_placed};
 
 struct Step {
     std::uintptr_t object = 0;

@@ -83,3 +83,40 @@ TEST_CASE("a text whose memory the game has freed is left alone")
 
     CHECK(text.times_placed == placed_before);
 }
+
+TEST_CASE("a width that a replayed menu step measures for a new title stays")
+{
+    constexpr std::size_t own_width = 7;
+    Text text;
+    text.words[own_width] = 240;
+    placing_steps::start_frame();
+    text.place_in_frame(100);
+    placing_steps::frame_displayed();
+
+    text.words[0] = 104;
+    text.words[own_width] = 145;
+    placing_steps::motion_placed(text.address());
+    placing_steps::show_half_a_frame_ahead();
+    CHECK(text.words[own_width] == 145);
+
+    placing_steps::show_frame_again();
+    CHECK(text.words[0] == 100);
+    CHECK(text.words[own_width] == 145);
+}
+
+TEST_CASE("a width measured after the text was placed in the frame is not put back over a newer one")
+{
+    constexpr std::size_t own_width = 7;
+    Text text;
+    placing_steps::start_frame();
+    text.place_in_frame(100);
+    text.words[own_width] = 240;
+    placing_steps::frame_displayed();
+
+    text.words[own_width] = 145;
+    placing_steps::motion_placed(text.address());
+    placing_steps::show_half_a_frame_ahead();
+    placing_steps::show_frame_again();
+
+    CHECK(text.words[own_width] == 145);
+}

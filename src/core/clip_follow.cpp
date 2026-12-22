@@ -118,6 +118,7 @@ void trail_words(std::span<std::uint32_t> halfway, const TrailedWords& words)
         }
         const float real = std::bit_cast<float>(halfway[i]) - half_a_real_step(frame, frame_end);
         switch (words.kinds[i]) {
+        case WordKind::not_placed:
         case WordKind::kept:
             break;
         case WordKind::whole:

@@ -18,7 +18,16 @@ struct RecordedStep {
     bool placed_by_motion = false;
 
     [[nodiscard]] PlacedWords words() const { return step.placed.get(object); }
-    void set_words(const PlacedWords& words) const { step.placed.set(object, words); }
+    void set_words(const PlacedWords& words) const
+    {
+        PlacedWords kept = this->words();
+        for (std::size_t i = 0; i < kept.size(); ++i) {
+            if ((*step.kinds)[i] != clip_follow::WordKind::not_placed) {
+                kept[i] = words[i];
+            }
+        }
+        step.placed.set(object, kept);
+    }
 };
 
 bool g_recording = false;

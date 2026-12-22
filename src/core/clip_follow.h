@@ -33,6 +33,7 @@ struct PlacedWords {
 };
 
 enum class WordKind : std::uint8_t {
+    not_placed,
     kept,
     whole,
     real,

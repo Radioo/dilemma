@@ -64,10 +64,18 @@ constexpr PerEdition<CodeSite> bonus_list_is_placed{
 };
 
 constexpr WordKinds text_box_kinds = placing_steps::kinds_of(std::array{KindRange{10, 14, WordKind::real}});
-constexpr WordKinds bonus_list_kinds = placing_steps::kinds_of(std::array{KindRange{9, 4, WordKind::whole}});
+constexpr WordKinds bonus_list_kinds = placing_steps::kinds_of(
+    std::array{KindRange{0, placing_steps::placed_words, WordKind::kept}, KindRange{9, 4, WordKind::whole}});
 
-constexpr PlacedPart font{.words{0x4}, .kinds = &placing_steps::font_kinds};
-constexpr PlacedPart text{.words{0x108}, .kinds = &placing_steps::text_kinds};
+constexpr WordKinds font_kinds = placing_steps::with(placing_steps::font_kinds, {24, 1, WordKind::kept});
+constexpr WordKinds own_color_font_kinds = placing_steps::with(font_kinds, placing_steps::own_font_color);
+constexpr WordKinds text_kinds = placing_steps::with(placing_steps::text_kinds, {16, 1, WordKind::kept});
+constexpr WordKinds own_limit_text_kinds = placing_steps::with(text_kinds, placing_steps::own_text_width_limit);
+
+constexpr PlacedPart font{.words{0x4}, .kinds = &font_kinds};
+constexpr PlacedPart own_color_font{.words = font.words, .kinds = &own_color_font_kinds};
+constexpr PlacedPart text{.words{0x108}, .kinds = &text_kinds};
+constexpr PlacedPart own_limit_text{.words = text.words, .kinds = &own_limit_text_kinds};
 constexpr PlacedPart text_box{.words{0x424}, .kinds = &text_box_kinds};
 constexpr PlacedPart bonus_list{.words{0x24}, .kinds = &bonus_list_kinds};
 
@@ -86,15 +94,20 @@ std::uintptr_t first_argument(const safetyhook::Context& ctx)
     return read<std::uintptr_t>(ctx.esp + sizeof(std::uintptr_t));
 }
 
+constexpr Field<std::uint8_t> font_takes_clip_color{0x5E};
+constexpr Field<std::uint8_t> text_takes_clip_width{0x165};
+
 void on_font(safetyhook::Context& ctx)
 {
-    record(ctx.ecx, font, *place_font, {.ecx = ctx.ecx});
+    const PlacedPart& part = font_takes_clip_color.get(ctx.ecx) != 0 ? font : own_color_font;
+    record(ctx.ecx, part, *place_font, {.ecx = ctx.ecx});
 }
 
 void on_text(safetyhook::Context& ctx)
 {
     const std::uintptr_t object = first_argument(ctx);
-    record(object, text, *place_text, {.first = object});
+    const PlacedPart& part = text_takes_clip_width.get(object) != 0 ? text : own_limit_text;
+    record(object, part, *place_text, {.first = object});
 }
 
 void on_text_box(safetyhook::Context& ctx)
