@@ -21,6 +21,7 @@
 #include "games/infinite_infection/hud_steps.h"
 #include "games/infinite_infection/hud_update.h"
 #include "games/infinite_infection/lane_wobble.h"
+#include "games/infinite_infection/laser_scroll.h"
 #include "games/infinite_infection/lobby_jump.h"
 #include "games/infinite_infection/menu_glides.h"
 #include "games/infinite_infection/menu_rate.h"
@@ -114,6 +115,9 @@ void install_song_screen_parts()
     }
     if (!gameplay_rate::install()) {
         game_log::write("fps: unknown build, song screen timers not converted");
+    }
+    if (!laser_scroll::install()) {
+        game_log::write("fps: unknown build, lasers move in whole pixels");
     }
     if (!lane_wobble::install()) {
         game_log::write("fps: unknown build, the lane tilt wobble can start half a frame early");

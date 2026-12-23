@@ -24,6 +24,11 @@ void TickGrid::finish_tick()
     m_render = m_renders - 1;
 }
 
+void TickGrid::slide(std::int64_t shift)
+{
+    m_tick_time += shift;
+}
+
 int TickGrid::renders() const
 {
     return m_renders;
@@ -32,6 +37,11 @@ int TickGrid::renders() const
 bool TickGrid::final_render() const
 {
     return m_render + 1 == m_renders;
+}
+
+std::int64_t TickGrid::picture_period() const
+{
+    return m_slot_period;
 }
 
 std::int64_t TickGrid::display_time() const

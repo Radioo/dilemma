@@ -5,6 +5,7 @@
 #include "games/vivid_wave/code_hooks.h"
 #include "games/vivid_wave/early_presses.h"
 #include "games/vivid_wave/lane_halfway.h"
+#include "games/vivid_wave/lane_places.h"
 #include "games/vivid_wave/second_poll.h"
 #include "games/vivid_wave/song_layout.h"
 #include "hook/game_module.h"
@@ -153,7 +154,7 @@ void update_halfway(std::uintptr_t song_play, std::uintptr_t song)
 bool install(HMODULE afp_core)
 {
     return match(hooks) && game::matches(place_hud) && chart_effects::install() && early_presses::install()
-        && lane_halfway::install(afp_core) && install_all(hooks, g_hooks);
+        && lane_halfway::install(afp_core) && lane_places::install() && install_all(hooks, g_hooks);
 }
 
 void start_frame()

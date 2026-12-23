@@ -18,6 +18,7 @@
 #include "games/booth/gameplay_rate.h"
 #include "games/booth/hi_speed_limit.h"
 #include "games/booth/hud_update.h"
+#include "games/booth/laser_scroll.h"
 #include "games/booth/lobby_jump.h"
 #include "games/booth/menu_clock.h"
 #include "games/booth/menu_motion.h"
@@ -151,6 +152,9 @@ void install_frame_rate()
     }
     frame_loop::install(afp_interpolation);
     gameplay_rate::install();
+    if (!laser_scroll::install()) {
+        game_log::write("fps: unknown build, lasers move in whole pixels");
+    }
     if (!song_ticks::install()) {
         game_log::write("fps: unknown build, songs keep 1/60 s ticks");
     }

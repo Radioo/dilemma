@@ -48,8 +48,24 @@ inline constexpr Field<std::int32_t> position{0x18};
 
 namespace notes {
 
+inline constexpr std::uintptr_t chip_sprites = 0x4460;
+inline constexpr std::uintptr_t hold_draws = 0x4B58;
+inline constexpr PerEdition<Field<double>> pixels_per_step{.gravity_wars{0x68B0}, .heavenly_haven{0x68E0}};
+inline constexpr PerEdition<Field<double>> scroll{.gravity_wars{0x68C0}, .heavenly_haven{0x68F0}};
 inline constexpr PerEdition<Field<std::int32_t>> tick{.gravity_wars{0x6CE4}, .heavenly_haven{0x6D14}};
 inline constexpr PerEdition<Field<std::uint8_t>> chain_tick{.gravity_wars{0x6CF4}, .heavenly_haven{0x6D24}};
+
+}
+
+namespace note {
+
+inline constexpr Field<double> place{0x8};
+
+}
+
+namespace fx_hold {
+
+inline constexpr Field<std::int32_t> first_sprite{0x2C};
 
 }
 
@@ -66,6 +82,8 @@ inline constexpr PerEdition<std::uintptr_t> sections{.gravity_wars = 0x540, .hea
 inline constexpr std::uintptr_t section_stride = 0x58;
 inline constexpr PerEdition<std::uintptr_t> section_count{.gravity_wars = 128, .heavenly_haven = 165};
 inline constexpr PerEdition<std::uintptr_t> scroll_state{.gravity_wars = 0x3160, .heavenly_haven = 0x3E28};
+inline constexpr PerEdition<Field<double>> pixels_per_step{.gravity_wars{0x3158}, .heavenly_haven{0x3E20}};
+inline constexpr PerEdition<Field<double>> scroll{.gravity_wars{0x3168}, .heavenly_haven{0x3E30}};
 inline constexpr PerEdition<Field<std::int32_t>> tilt{.gravity_wars{0x31A0}, .heavenly_haven{0x3E68}};
 
 }
@@ -74,8 +92,10 @@ namespace section {
 
 inline constexpr Field<std::int32_t> lane{0x0};
 inline constexpr Field<std::int32_t> start_tick{0x8};
+inline constexpr Field<double> place{0x10};
 inline constexpr Field<std::uint16_t> end_position{0x18};
 inline constexpr Field<std::int32_t> length{0x1C};
+inline constexpr Field<double> scroll_length{0x20};
 inline constexpr Field<std::uint16_t> start_position{0x28};
 inline constexpr Field<std::int32_t> slam_result{0x34};
 inline constexpr Field<std::uint16_t> kind{0x3A};

@@ -5,6 +5,7 @@
 #include "games/gravity_wars/early_presses.h"
 #include "games/gravity_wars/edition_hooks.h"
 #include "games/gravity_wars/lane_halfway.h"
+#include "games/gravity_wars/lane_places.h"
 #include "games/gravity_wars/second_poll.h"
 #include "games/gravity_wars/song_layout.h"
 #include "hook/game_module.h"
@@ -185,7 +186,8 @@ void update_halfway(std::uintptr_t song_play, std::uintptr_t song)
 bool install(HMODULE libafp)
 {
     return edition_hooks::match(hooks) && game::matches(*place_hud) && lane_halfway::install(libafp)
-        && chart_effects::install() && early_presses::install() && edition_hooks::install(hooks, g_hooks);
+        && chart_effects::install() && early_presses::install() && lane_places::install()
+        && edition_hooks::install(hooks, g_hooks);
 }
 
 void start_frame()

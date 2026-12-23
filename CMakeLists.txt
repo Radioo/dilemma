@@ -39,7 +39,9 @@ set(shared_sources
     src/core/dsound_emu.cpp
     src/core/keypad_presses.cpp
     src/core/knob_filter.cpp
+    src/core/display_sync.cpp
     src/core/glide.cpp
+    src/core/lane_place.cpp
     src/core/menu_poses.cpp
     src/core/glyph_line.cpp
     src/core/https_get.cpp
@@ -71,6 +73,7 @@ set(shared_sources
     src/features/boot_version_row.cpp
     src/features/clip_sprites.cpp
     src/features/drawn_counters.cpp
+    src/features/picture_pace.cpp
     src/features/placing_steps.cpp
     src/features/freed_blocks.cpp
     src/features/machine_handover.cpp
@@ -78,6 +81,7 @@ set(shared_sources
     src/features/release_check.cpp
     src/features/release_screen.cpp
     src/hook/build.cpp
+    src/hook/display_scan.cpp
     src/hook/game_log.cpp
     src/hook/game_module.cpp
     src/hook/qpc_wait.cpp
@@ -92,6 +96,7 @@ set(x86_sources
     src/features/fast_slow_indicator.cpp
     src/features/input_hold.cpp
     src/features/knob_queries_x86.cpp
+    src/features/laser_places.cpp
     src/features/light_patterns.cpp
     src/features/machine_hold.cpp
     src/features/near_timing.cpp
@@ -123,6 +128,7 @@ set(x86_sources
     src/games/booth/hi_speed_limit.cpp
     src/games/booth/hud_update.cpp
     src/games/booth/install.cpp
+    src/games/booth/laser_scroll.cpp
     src/games/booth/lobby_jump.cpp
     src/games/booth/menu_clock.cpp
     src/games/booth/menu_motion.cpp
@@ -166,6 +172,7 @@ set(x86_sources
     src/games/gravity_wars/lobby_folders.cpp
     src/games/gravity_wars/lobby_jump.cpp
     src/games/gravity_wars/lane_halfway.cpp
+    src/games/gravity_wars/lane_places.cpp
     src/games/gravity_wars/menu_motion.cpp
     src/games/gravity_wars/menu_motions.cpp
     src/games/gravity_wars/menu_replay_holds.cpp
@@ -189,6 +196,7 @@ set(x86_sources
     src/games/infinite_infection/once_per_frame.cpp
     src/games/infinite_infection/package_download.cpp
     src/games/infinite_infection/install.cpp
+    src/games/infinite_infection/laser_scroll.cpp
     src/games/infinite_infection/lane_wobble.cpp
     src/games/infinite_infection/lobby_jump.cpp
     src/games/infinite_infection/play_offsets.cpp
@@ -229,6 +237,7 @@ set(x64_sources
     src/games/vivid_wave/hi_speed_limit.cpp
     src/games/vivid_wave/install.cpp
     src/games/vivid_wave/lane_halfway.cpp
+    src/games/vivid_wave/lane_places.cpp
     src/games/vivid_wave/live2d_halfway.cpp
     src/games/vivid_wave/lobby_jump.cpp
     src/games/vivid_wave/menu_motion.cpp
@@ -259,7 +268,7 @@ add_dependencies(dilemma_core dilemma_version)
 target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
-target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32
                                            md4c::md4c nlohmann_json::nlohmann_json)
 
 add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
@@ -293,6 +302,8 @@ set(test_sources
     tests/cue_repeats_test.cpp
     tests/cut_rects_test.cpp
     tests/device_clock_test.cpp
+    tests/display_sync_test.cpp
+    tests/lane_place_test.cpp
     tests/dsound_emu_test.cpp
     tests/keypad_presses_test.cpp
     tests/knob_filter_test.cpp

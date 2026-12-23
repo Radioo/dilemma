@@ -1,13 +1,12 @@
 #include "games/gravity_wars/frame_loop.h"
 
-#include "core/tick_grid.h"
 #include "features/afp_layer_interp.h"
 #include "features/machine_handover.h"
+#include "features/picture_pace.h"
 #include "games/gravity_wars/edition.h"
 #include "games/gravity_wars/second_update.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
-#include "hook/qpc_wait.h"
 
 #include <algorithm>
 #include <array>
@@ -23,12 +22,6 @@ namespace {
 struct Skip {
     CodeSite start;
     std::uintptr_t after;
-};
-
-struct PresentIntervals {
-    std::uintptr_t first;
-    std::uintptr_t stride;
-    std::uintptr_t count;
 };
 
 struct FrameStartWork {
@@ -55,7 +48,7 @@ constexpr std::array frame_start_work{
                        .heavenly_haven{{0x277A, {0xE8, 0x51, 0x4D, 0x1F, 0x00}}, 0x277F}},
         second_update::frame_displayed, second_update::after_display},
 };
-constexpr PerEdition<CodeSite> after_present_interval_set{
+constexpr PerEdition<CodeSite> display_chosen{
     .gravity_wars{0x13E6, {0x84, 0xDB, 0x74, 0x0C, 0xC7}},
     .heavenly_haven{0x1830, {0xA1, 0x08, 0x1C, 0x3A, 0x10}},
 };
@@ -67,9 +60,9 @@ constexpr PerEdition<Skip> present{
     .gravity_wars{{0x207A, {0x8B, 0x08, 0x8B, 0x51, 0x44}}, 0x208A},
     .heavenly_haven{{0x2804, {0x8B, 0x08, 0x8B, 0x51, 0x44}}, 0x283D},
 };
-constexpr PerEdition<PresentIntervals> present_intervals{
-    .gravity_wars{.first = 0x316374, .stride = 0, .count = 1},
-    .heavenly_haven{.first = 0x81CC764, .stride = 0x38, .count = 2},
+constexpr PerEdition<game::Global<D3DPRESENT_PARAMETERS>> present_parameters{
+    .gravity_wars{0x316340},
+    .heavenly_haven{0x81CC730},
 };
 constexpr PerEdition<game::Global<std::int64_t>> limiter_period{
     .gravity_wars{0x31DFC0},
@@ -79,30 +72,28 @@ constexpr PerEdition<game::Global<std::uint8_t>> gameplay{
     .gravity_wars{0x813871E},
     .heavenly_haven{0x81CC7CC},
 };
-constexpr std::uint32_t present_immediately = 0x80000000;
 constexpr int updates_per_game_step = 2;
 constexpr std::uint64_t update_before_first_frame_start = 1;
 
 struct State {
-    TickGrid grid;
-    QpcWait wait;
+    PicturePace pace;
     std::uint64_t updates = update_before_first_frame_start;
 };
 
 std::optional<State> g_state;
 safetyhook::MidHook g_pass_start_hook;
 std::array<safetyhook::MidHook, frame_start_work.size()> g_frame_start_work_hooks;
-safetyhook::MidHook g_present_interval_hook;
+safetyhook::MidHook g_display_chosen_hook;
 safetyhook::InlineHook g_afp_render_hook;
 safetyhook::MidHook g_limiter_hook;
 safetyhook::MidHook g_before_present_hook;
 
-void on_present_interval_set(safetyhook::Context&)
+void on_display_chosen(safetyhook::Context&)
 {
-    const PresentIntervals intervals = *present_intervals;
-    for (std::uintptr_t i = 0; i < intervals.count; ++i) {
-        const game::Global<std::uint32_t> interval{intervals.first + i * intervals.stride};
-        interval.set(present_immediately);
+    State& state = *g_state;
+    auto parameters = present_parameters->get();
+    if (state.pace.set_up(parameters)) {
+        present_parameters->set(parameters);
     }
 }
 
@@ -118,8 +109,7 @@ int __cdecl hooked_afp_do_render(float dt, int mode, int flags)
 {
     game_log::on_game_thread();
     State& state = *g_state;
-    const std::int64_t frequency = state.wait.frequency();
-    state.grid.start_tick(QpcWait::now(), game_step_period(dt, frequency) / updates_per_game_step, frequency);
+    state.pace.start_update(game_step_period(dt, state.pace.frequency()) / updates_per_game_step);
     if (!machine_handover::frame_start(state.updates)) {
         return 0;
     }
@@ -160,20 +150,21 @@ void on_limiter_wait(safetyhook::Context& ctx)
 
 void on_before_present(safetyhook::Context& ctx)
 {
-    const State& state = *g_state;
-    if (state.grid.too_late_to_present(QpcWait::now())) {
+    State& state = *g_state;
+    const bool frame_start = machine_handover::frame_start(state.updates);
+    if (!frame_start && second_update::keeps_frame_on_screen()) {
+        state.pace.wait();
         ctx.eip = game::address(present->after);
         return;
     }
-    state.wait.until(state.grid.display_time());
-    if (!machine_handover::frame_start(updates()) && second_update::keeps_frame_on_screen()) {
+    if (!state.pace.present(frame_start ? Picture::of_the_frame : Picture::between_frames)) {
         ctx.eip = game::address(present->after);
     }
 }
 
 bool all_sites_match()
 {
-    const std::array required{*pass_start, *after_present_interval_set, limiter_wait->start, present->start};
+    const std::array required{*pass_start, *display_chosen, limiter_wait->start, present->start};
     return std::ranges::all_of(required, [](const CodeSite& site) { return game::matches(site); })
         && std::ranges::all_of(
             frame_start_work, [](const FrameStartWork& step) { return game::matches(step.work->start); });
@@ -201,7 +192,7 @@ bool install(HMODULE libafp)
     g_state.emplace();
     g_pass_start_hook = game::mid_hook_at(*pass_start, on_pass_start);
     hook_frame_start_work(std::make_index_sequence<frame_start_work.size()>{});
-    g_present_interval_hook = game::mid_hook_at(*after_present_interval_set, on_present_interval_set);
+    g_display_chosen_hook = game::mid_hook_at(*display_chosen, on_display_chosen);
     g_limiter_hook = game::mid_hook_at(limiter_wait->start, on_limiter_wait);
     g_before_present_hook = game::mid_hook_at(present->start, on_before_present);
     g_afp_render_hook = game::inline_hook_export(libafp, "afp_do_render", &hooked_afp_do_render);

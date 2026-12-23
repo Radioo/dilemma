@@ -12,9 +12,11 @@ public:
     void start_tick(std::int64_t now, std::int64_t tick_period, std::int64_t frequency);
     void start_render(int render);
     void finish_tick();
+    void slide(std::int64_t shift);
 
     [[nodiscard]] int renders() const;
     [[nodiscard]] bool final_render() const;
+    [[nodiscard]] std::int64_t picture_period() const;
     [[nodiscard]] std::int64_t display_time() const;
     [[nodiscard]] bool too_late_to_present(std::int64_t now) const;
 
