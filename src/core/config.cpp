@@ -25,9 +25,8 @@ constexpr IniKey audio_backend{"audio", "backend", "directsound"};
 constexpr IniKey asio_device{"audio", "asio_device", ""};
 constexpr IniKey asio_outputs{"audio", "asio_outputs", "2"};
 constexpr IniKey offset_ms{"audio", "offset_ms", "0"};
-constexpr IniKey updates_check{"updates", "check", "1"};
 
-constexpr std::array all_keys{fps_enabled, audio_backend, asio_device, asio_outputs, offset_ms, updates_check};
+constexpr std::array all_keys{fps_enabled, audio_backend, asio_device, asio_outputs, offset_ms};
 
 class IniFile {
 public:
@@ -83,7 +82,6 @@ Config load_config(const std::filesystem::path& ini)
     config.asio_outputs = file.number(asio_outputs) == output_pairs::all_outputs ? output_pairs::all_outputs
                                                                                  : output_pairs::stereo_outputs;
     config.audio_offset_ms = file.number(offset_ms);
-    config.release_check = file.flag(updates_check);
     return config;
 }
 

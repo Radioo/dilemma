@@ -214,7 +214,7 @@ void install(const Config& config)
     if (!boot_version_row::install(boot_version_row_sites)) {
         game_log::write("boot: unknown build, version not shown on the boot screen");
     }
-    if (config.release_check && !release_screen::install(release_screen_sites)) {
+    if (!release_screen::install(release_screen_sites)) {
         game_log::write("updates: unknown build, new releases not shown on the update check screen");
     }
     if (config.audio_backend == AudioBackend::asio) {

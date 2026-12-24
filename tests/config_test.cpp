@@ -28,7 +28,6 @@ TEST_CASE("a missing ini is created with the defaults")
     CHECK(config.asio_device.empty());
     CHECK(config.asio_outputs == 2);
     CHECK(config.audio_offset_ms == 0.0);
-    CHECK(config.release_check);
     CHECK(dilemma::load_config(ini).fps);
     std::filesystem::remove(ini);
 }
@@ -37,7 +36,7 @@ TEST_CASE("every ini key is read")
 {
     const std::filesystem::path ini = fresh_ini("dilemma_config_all.ini");
     std::ofstream(ini) << "[fps]\nenabled=0\n[audio]\nbackend=asio\nasio_device=FlexASIO\nasio_outputs=8\n"
-                          "offset_ms=12.5\n[updates]\ncheck=0\n";
+                          "offset_ms=12.5\n";
 
     const dilemma::Config config = dilemma::load_config(ini);
 
@@ -46,7 +45,6 @@ TEST_CASE("every ini key is read")
     CHECK(config.asio_device == "FlexASIO");
     CHECK(config.asio_outputs == 8);
     CHECK(config.audio_offset_ms == 12.5);
-    CHECK_FALSE(config.release_check);
     std::filesystem::remove(ini);
 }
 
