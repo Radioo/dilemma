@@ -1,6 +1,7 @@
 #include "games/infinite_infection/sub_screen_art.h"
 
 #include "games/infinite_infection/sub_screen_theme.h"
+#include "sub_screen/panel_pieces.h"
 
 #include <array>
 #include <format>
@@ -30,9 +31,6 @@ constexpr std::array image_sources{
     ImageSource{.prefix = "infection_station/", .file = "shop_j.ifs"},
 };
 
-constexpr std::array hidden_images{
-    "rasis_i_feb", "grace_i_feb", "bg_smue", "glow_orange", "glow_ef_oran", "emblem_i_feb"};
-
 }
 
 ImageFiles image_files(const std::filesystem::path& graphics)
@@ -49,10 +47,7 @@ ImageFiles image_files(const std::filesystem::path& graphics)
 
 void dress(AssetLibrary& assets)
 {
-    assets.replace_image("logo_7_i_feb", {.image = "infection_title/_logo", .scale = logo_scale});
-    for (const char* image : hidden_images) {
-        assets.compose_image(image, {});
-    }
+    dilemma::sub_screen::dress_panel_pieces(assets, {.image = "infection_title/_logo", .scale = logo_scale});
     sub_screen_theme::apply(assets);
 }
 

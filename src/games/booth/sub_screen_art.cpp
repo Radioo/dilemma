@@ -1,6 +1,7 @@
 #include "games/booth/sub_screen_art.h"
 
 #include "games/booth/sub_screen_theme.h"
+#include "sub_screen/panel_pieces.h"
 
 #include <array>
 #include <format>
@@ -38,9 +39,6 @@ constexpr std::array image_sources{
     ImageSource{.prefix = "booth_song/", .file = "psd_illust.bin", .tint = SheetTint::white},
 };
 
-constexpr std::array hidden_images{
-    "rasis_i_feb", "grace_i_feb", "bg_smue", "glow_orange", "glow_ef_oran", "emblem_i_feb"};
-
 }
 
 ImageFiles image_files(const std::filesystem::path& graphics)
@@ -59,10 +57,7 @@ void dress(AssetLibrary& assets)
 {
     assets.replace_image("bg_smmain", {.image = "booth_space/bg_09", .fit = Fit::cover});
     assets.replace_image("bg_title/bg_smmain", {.image = "booth_menu/bg_10", .fit = Fit::cover, .turned = true});
-    assets.replace_image("logo_7_i_feb", {.image = "booth_title/logo_test", .scale = logo_scale});
-    for (const char* image : hidden_images) {
-        assets.compose_image(image, {});
-    }
+    dilemma::sub_screen::dress_panel_pieces(assets, {.image = "booth_title/logo_test", .scale = logo_scale});
     sub_screen_theme::apply(assets);
 }
 
