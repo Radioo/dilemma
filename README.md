@@ -55,7 +55,7 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
 - The result screen shows the FAST and SLOW counts on the line under the judgement counts.
 - The letters and digits are the game's own, recoloured. dilemma ships no images.
 - With the sub screen a player can move the display, add the difference in ms, choose which judgements show it, and swap
-  the two colours.
+  the two colours. In GRAVITY WARS, HEAVENLY HAVEN and VIVID WAVE this changes the game's own EARLY/LATE display.
 
 ### Lobby jump
 

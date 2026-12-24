@@ -52,6 +52,7 @@ set(shared_sources
     src/core/menu_poses.cpp
     src/core/glyph_line.cpp
     src/core/https_get.cpp
+    src/core/early_late.cpp
     src/core/lobby_songs.cpp
     src/core/menu_ticks.cpp
     src/core/output_pairs.cpp
@@ -264,10 +265,12 @@ set(x86_sources
     src/games/gravity_wars/halfway_placements.cpp
     src/games/gravity_wars/game_timing.cpp
     src/games/gravity_wars/hi_speed_limit.cpp
+    src/games/gravity_wars/hud_glyphs.cpp
     src/games/gravity_wars/information_rows.cpp
     src/games/gravity_wars/map_pages.cpp
     src/games/gravity_wars/map_picture.cpp
     src/games/gravity_wars/install.cpp
+    src/games/gravity_wars/judgement_display.cpp
     src/games/gravity_wars/lobby_folders.cpp
     src/games/gravity_wars/lobby_jump.cpp
     src/games/gravity_wars/lane_halfway.cpp
@@ -277,6 +280,7 @@ set(x86_sources
     src/games/gravity_wars/menu_replay_holds.cpp
     src/games/gravity_wars/offset_readouts.cpp
     src/games/gravity_wars/play_offsets.cpp
+    src/games/gravity_wars/player_params.cpp
     src/games/gravity_wars/saved_offsets.cpp
     src/games/gravity_wars/screen_changes.cpp
     src/games/gravity_wars/second_poll.cpp
@@ -346,6 +350,10 @@ set(x64_sources
     src/games/vivid_wave/sprite_points.cpp
     src/games/vivid_wave/halfway_placements.cpp
     src/games/vivid_wave/hi_speed_limit.cpp
+    src/games/vivid_wave/hud_glyphs.cpp
+    src/games/vivid_wave/judgement_display.cpp
+    src/games/vivid_wave/player_settings.cpp
+    src/games/vivid_wave/saved_settings.cpp
     src/games/vivid_wave/install.cpp
     src/games/vivid_wave/known_song_files.cpp
     src/games/vivid_wave/lane_halfway.cpp
@@ -454,6 +462,7 @@ set(test_sources
     tests/glide_test.cpp
     tests/menu_poses_test.cpp
     tests/glyph_line_test.cpp
+    tests/early_late_test.cpp
     tests/lobby_songs_test.cpp
     tests/ring_view_test.cpp
     tests/song_tick_test.cpp

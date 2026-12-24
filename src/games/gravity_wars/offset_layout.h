@@ -67,6 +67,7 @@ inline constexpr std::uintptr_t release_slot = 0x0C;
 inline constexpr std::uintptr_t set_visible_slot = 0x10;
 inline constexpr std::uintptr_t set_position_slot = 0x20;
 inline constexpr std::uintptr_t set_color_slot = 0x48;
+inline constexpr std::uintptr_t set_added_color_slot = 0x50;
 inline constexpr std::uintptr_t set_scale_slot = 0x60;
 inline constexpr std::uintptr_t set_order_slot = 0x74;
 }

@@ -9,9 +9,11 @@
 #include "games/vivid_wave/audio.h"
 #include "games/vivid_wave/frame_loop.h"
 #include "games/vivid_wave/hi_speed_limit.h"
+#include "games/vivid_wave/judgement_display.h"
 #include "games/vivid_wave/known_song_files.h"
 #include "games/vivid_wave/letter_pictures.h"
 #include "games/vivid_wave/lobby_jump.h"
+#include "games/vivid_wave/saved_settings.h"
 #include "games/vivid_wave/second_update.h"
 #include "games/vivid_wave/song_previews.h"
 #include "games/vivid_wave/text_atlas.h"
@@ -100,6 +102,16 @@ void install_frame_rate()
     }
 }
 
+void install_judgement_display()
+{
+    if (!judgement_display::install()) {
+        game_log::write("early/late: unknown build, the display keeps the game's own choices");
+    }
+    if (!saved_settings::install()) {
+        game_log::write("early/late: unknown build, the display's choices are not saved on the server");
+    }
+}
+
 }
 
 void install(const Config& config)
@@ -117,6 +129,7 @@ void install(const Config& config)
     }
     install_input();
     install_background_loading();
+    install_judgement_display();
     if (config.fps) {
         install_frame_rate();
     }

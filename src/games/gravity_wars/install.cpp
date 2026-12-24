@@ -9,6 +9,7 @@
 #include "games/gravity_wars/audio.h"
 #include "games/gravity_wars/frame_loop.h"
 #include "games/gravity_wars/hi_speed_limit.h"
+#include "games/gravity_wars/judgement_display.h"
 #include "games/gravity_wars/known_files.h"
 #include "games/gravity_wars/letter_pictures.h"
 #include "games/gravity_wars/lobby_jump.h"
@@ -132,6 +133,9 @@ void install_offsets()
     }
     if (!saved_offsets::install()) {
         game_log::write("offsets: unknown build, audio and video offsets are not saved on the server");
+    }
+    if (!judgement_display::install()) {
+        game_log::write("early/late: unknown build, the display keeps the game's own choices");
     }
 }
 
