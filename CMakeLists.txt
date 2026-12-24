@@ -115,6 +115,7 @@ set(shared_sources
     src/sub_screen/kana.cpp
     src/sub_screen/kbin.cpp
     src/sub_screen/keyboard_keys.cpp
+    src/sub_screen/large_jacket.cpp
     src/sub_screen/layer.cpp
     src/sub_screen/letter_atlas.cpp
     src/sub_screen/list_scroll.cpp
@@ -476,6 +477,7 @@ set(test_sources
     tests/song_halves_test.cpp
     tests/tick_grid_test.cpp
     tests/remembered_test.cpp
+    tests/large_jacket_test.cpp
     tests/latest_job_test.cpp
     tests/s3v_file_test.cpp
     tests/wait_queue_test.cpp

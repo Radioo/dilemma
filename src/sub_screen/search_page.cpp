@@ -16,7 +16,6 @@ constexpr std::size_t rows_in_view = 5;
 constexpr const char* list_path = "search_fuda_list_usr";
 constexpr const char* view_path = "fuda_list_mask_usr";
 constexpr const char* info_path = "music_info_usr";
-constexpr const char* blank_jacket = "blank_jacket";
 constexpr float drag_after = 20.0F;
 constexpr afp_math::Channels invisible{1.0F, 1.0F, 1.0F, 0.0F};
 
@@ -27,16 +26,16 @@ constexpr PictureRoom row_artist{.width = 496.0F, .height = 34.0F};
 constexpr PictureRoom info_jacket{.width = 300.0F, .height = 300.0F, .most_scale = any_scale};
 constexpr PictureRoom info_title{.width = 750.0F, .height = 40.0F};
 constexpr PictureRoom info_name{.width = 480.0F, .height = 34.0F};
-constexpr int row_title_letters = 30;
-constexpr int row_name_letters = 22;
-constexpr int info_title_letters = 32;
-constexpr int info_name_letters = 26;
+constexpr int title_letters = 36;
+constexpr int name_letters = 22;
+constexpr float info_lift = 2.0F;
 constexpr float level_gap = 14.0F;
 constexpr BadgeArea row_levels{.middle = {.x = 813.0F, .y = 75.0F}, .columns = 2, .gap = level_gap};
 constexpr PictureRoom row_level{.width = 200.0F, .height = 60.0F};
 constexpr float row_level_scale = 0.8F;
 constexpr Point info_levels{.x = 580.0F, .y = 300.0F};
 constexpr PictureRoom info_level{.width = 200.0F, .height = 60.0F, .most_scale = 1.2F};
+constexpr float info_level_gap = 22.0F;
 constexpr float info_level_scale = 0.72F;
 
 std::string row_path(std::size_t row)
@@ -222,7 +221,9 @@ void SearchPage::show_name(const std::string& path, const Name& name, const Name
     }
     if (MovieClip* clip = m_layer.clip().find(path)) {
         const Text text = m_texts->text({.face = Face::words, .size = room.letter_size}, name.words);
-        clip->set_pictures(fitted(written(text, room.room.width), clip->origin(), room.room));
+        const Point middle = clip->origin();
+        clip->set_pictures(
+            fitted(written(text, room.room.width), {.x = middle.x, .y = middle.y - room.lift}, room.room));
     }
 }
 
@@ -265,9 +266,9 @@ void SearchPage::show_row(std::size_t row)
     }
     const Song& song = m_songs[m_found[position]];
     const Chart* chart = nearest_chart(song, m_choice.difficulty);
-    show_name(path + "/title_usr", {song.title_image, song.title}, {row_title, row_title_letters});
-    show_name(path + "/artist_usr", {song.artist_image, song.artist}, {row_artist, row_name_letters});
-    show_image(path + "/jacket_usr", chart == nullptr ? blank_jacket : chart->jacket_image, row_jacket);
+    show_name(path + "/title_usr", {song.title_image, song.title}, {row_title, title_letters});
+    show_name(path + "/artist_usr", {song.artist_image, song.artist}, {row_artist, name_letters});
+    show_image(path + "/jacket_usr", chart == nullptr ? blank_jacket_image : chart->jacket_image, row_jacket);
     show_levels(path, song, {.area = row_levels, .badge = row_level, .slot_scale = row_level_scale});
 }
 
@@ -283,15 +284,17 @@ void SearchPage::show_chosen()
     const std::string info = info_path;
     const Song song = m_chosen == nullptr ? Song{} : *m_chosen;
     const Chart* nearest = nearest_chart(song, m_choice.difficulty);
-    const Chart chart = nearest == nullptr ? Chart{.jacket_image = blank_jacket} : *nearest;
-    show_name(info + "/title_usr", {song.title_image, song.title}, {info_title, info_title_letters});
-    show_name(info + "/artist_usr", {song.artist_image, song.artist}, {info_name, info_name_letters});
-    show_name(info + "/effector_usr", {chart.effector_image, chart.effector}, {info_name, info_name_letters});
-    show_name(info + "/illustrator_usr", {chart.illustrator_image, chart.illustrator}, {info_name, info_name_letters});
-    show_image(info + "/jacket_usr", chart.jacket_image, info_jacket);
+    const Chart chart = nearest == nullptr ? Chart{.jacket_image = blank_jacket_image} : *nearest;
+    show_name(info + "/title_usr", {song.title_image, song.title}, {info_title, title_letters, info_lift});
+    show_name(info + "/artist_usr", {song.artist_image, song.artist}, {info_name, name_letters, info_lift});
+    show_name(info + "/effector_usr", {chart.effector_image, chart.effector}, {info_name, name_letters, info_lift});
+    show_name(
+        info + "/illustrator_usr", {chart.illustrator_image, chart.illustrator}, {info_name, name_letters, info_lift});
+    m_large_jacket.choose(chart.large_jacket);
+    show_image(info + "/jacket_usr", m_large_jacket.shown_image(chart.jacket_image), info_jacket);
     const auto levels = static_cast<std::size_t>(std::ranges::count_if(song.charts, &std::optional<Chart>::has_value));
     show_levels(info, song,
-        {.area = {.middle = info_levels, .columns = std::max<std::size_t>(levels, 1), .gap = level_gap},
+        {.area = {.middle = info_levels, .columns = std::max<std::size_t>(levels, 1), .gap = info_level_gap},
             .badge = info_level,
             .slot_scale = info_level_scale});
 }
@@ -313,6 +316,9 @@ void SearchPage::update(Contacts contacts, const SongChoice& choice, Requests& r
         scroll();
         take_choice(requests);
         light_rows();
+    }
+    if (m_large_jacket.arrives(*m_assets)) {
+        show_chosen();
     }
     m_layer.update();
 }

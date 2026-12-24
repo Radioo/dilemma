@@ -2,6 +2,7 @@
 
 #include "sub_screen/asset_library.h"
 #include "sub_screen/badge_places.h"
+#include "sub_screen/large_jacket.h"
 #include "sub_screen/layer.h"
 #include "sub_screen/list_scroll.h"
 #include "sub_screen/picture.h"
@@ -47,6 +48,7 @@ private:
     struct NameRoom {
         PictureRoom room;
         int letter_size = 0;
+        float lift = 0.0F;
     };
 
     struct LevelRoom {
@@ -78,6 +80,7 @@ private:
     Songs m_songs;
     Layer m_layer;
     SearchKeyboard m_keyboard;
+    LargeJacket m_large_jacket;
     ScrollBar m_bar;
     ListScroll m_scroll;
     TouchArea m_list;

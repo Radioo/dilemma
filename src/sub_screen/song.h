@@ -15,6 +15,7 @@ inline constexpr std::size_t song_id_limit = 4096;
 struct Chart {
     std::string level_image;
     std::string jacket_image;
+    std::string large_jacket;
     std::string effector_image;
     std::string illustrator_image;
     std::wstring effector;
