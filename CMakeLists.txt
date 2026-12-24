@@ -166,6 +166,8 @@ set(x86_sources
     src/features/lane_speed_choice.cpp
     src/features/menu_countdown.cpp
     src/features/pin_box.cpp
+    src/features/sub_screen_link.cpp
+    src/features/sub_screen_settings.cpp
     src/features/system_sound.cpp
     src/features/knob_queries_x86.cpp
     src/features/laser_places.cpp
