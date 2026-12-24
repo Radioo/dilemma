@@ -16,6 +16,7 @@
 #include "games/gravity_wars/saved_offsets.h"
 #include "games/gravity_wars/second_update.h"
 #include "games/gravity_wars/sites.h"
+#include "games/gravity_wars/song_previews.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -111,6 +112,9 @@ void install_input()
 
 void install_music_select()
 {
+    if (!song_previews::install()) {
+        game_log::write("music select: unknown build, song previews load on the game's own thread");
+    }
     if (!known_files::install()) {
         game_log::write("music select: unknown build, song files are looked up on the game thread");
     }

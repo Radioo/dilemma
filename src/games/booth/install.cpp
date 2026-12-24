@@ -33,6 +33,7 @@
 #include "games/booth/sites.h"
 #include "games/booth/song_end_steps.h"
 #include "games/booth/song_frame_starts.h"
+#include "games/booth/song_previews.h"
 #include "games/booth/song_ticks.h"
 #include "games/booth/sort_dial_rate.h"
 #include "games/booth/state_frames.h"
@@ -222,6 +223,9 @@ void install(const Config& config)
     }
     if (config.fps) {
         install_frame_rate();
+    }
+    if (!song_previews::install()) {
+        game_log::write("music select: unknown build, song previews load on the game's own thread");
     }
     install_input();
     install_hud();

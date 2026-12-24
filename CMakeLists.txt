@@ -71,6 +71,8 @@ set(shared_sources
     src/core/room_poses.cpp
     src/core/song_halves.cpp
     src/core/tick_grid.cpp
+    src/core/two_dx_file.cpp
+    src/core/wave_sound.cpp
     src/features/afp_frame_writes.cpp
     src/features/afp_halfway.cpp
     src/features/afp_layer_builds.cpp
@@ -114,6 +116,7 @@ set(x86_sources
     src/features/pin_digits.cpp
     src/features/play_offsets.cpp
     src/features/profile_offsets.cpp
+    src/features/preview_player.cpp
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp
@@ -121,6 +124,7 @@ set(x86_sources
     src/features/chart_ticks.cpp
     src/features/demo_end.cpp
     src/features/known_files.cpp
+    src/features/song_previews.cpp
     src/features/song_tick_clock.cpp
     src/features/step_holds.cpp
     src/features/closed_screens.cpp
@@ -153,6 +157,7 @@ set(x86_sources
     src/games/booth/snd_play.cpp
     src/games/booth/song_end_steps.cpp
     src/games/booth/song_frame_starts.cpp
+    src/games/booth/song_previews.cpp
     src/games/booth/song_ticks.cpp
     src/games/booth/sort_dial_rate.cpp
     src/games/booth/state_frames.cpp
@@ -165,8 +170,11 @@ set(x86_sources
     src/games/gravity_wars/counting_draws.cpp
     src/games/gravity_wars/clip_tints.cpp
     src/games/gravity_wars/song_monitor.cpp
+    src/games/gravity_wars/decide_panel.cpp
     src/games/gravity_wars/known_files.cpp
     src/games/gravity_wars/letter_pictures.cpp
+    src/games/gravity_wars/sound_buffers.cpp
+    src/games/gravity_wars/song_previews.cpp
     src/games/gravity_wars/draw_queues.cpp
     src/games/gravity_wars/drawn_once.cpp
     src/games/gravity_wars/early_presses.cpp
@@ -218,6 +226,7 @@ set(x86_sources
     src/games/infinite_infection/song_frame_starts.cpp
     src/games/infinite_infection/known_files.cpp
     src/games/infinite_infection/letter_pictures.cpp
+    src/games/infinite_infection/song_previews.cpp
     src/games/infinite_infection/song_ticks.cpp
     src/games/infinite_infection/stage_loading.cpp
     src/games/infinite_infection/state_formulas.cpp
@@ -286,7 +295,7 @@ add_dependencies(dilemma_core dilemma_version)
 target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
-target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm
                                            md4c::md4c nlohmann_json::nlohmann_json
                                            unordered_dense::unordered_dense)
 
@@ -356,6 +365,8 @@ set(test_sources
     tests/wait_queue_test.cpp
     tests/song_folder_test.cpp
     tests/song_files_test.cpp
+    tests/two_dx_file_test.cpp
+    tests/wave_sound_test.cpp
 )
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     list(APPEND test_sources

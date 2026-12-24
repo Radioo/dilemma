@@ -35,6 +35,7 @@
 #include "games/infinite_infection/sites.h"
 #include "games/infinite_infection/song_end.h"
 #include "games/infinite_infection/song_frame_starts.h"
+#include "games/infinite_infection/song_previews.h"
 #include "games/infinite_infection/song_ticks.h"
 #include "games/infinite_infection/stage_loading.h"
 #include "games/infinite_infection/state_formulas.h"
@@ -237,6 +238,9 @@ void install(const Config& config)
     }
     if (config.fps) {
         install_frame_rate();
+    }
+    if (!song_previews::install()) {
+        game_log::write("music select: unknown build, song previews load on the game's own thread");
     }
     if (!known_files::install()) {
         game_log::write("music select: unknown build, song files are looked up on the game thread");
