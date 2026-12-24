@@ -11,13 +11,14 @@ namespace dilemma::song_position {
 
 class HeardStart {
 public:
-    [[nodiscard]] double steady(double observed_ms);
+    [[nodiscard]] double steady(double observed_ms, std::int32_t position_ms);
 
 private:
     static constexpr std::size_t readings = 3;
 
     std::array<double, readings> m_recent{};
     std::size_t m_count = 0;
+    std::int32_t m_last_position_ms = 0;
 };
 
 }

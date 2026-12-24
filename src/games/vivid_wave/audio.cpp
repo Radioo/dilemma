@@ -89,7 +89,7 @@ void on_song_position_read(safetyhook::Context& ctx)
     if (!mixed_end || mixed_ms <= 0) {
         return;
     }
-    const double start_heard_ms = g_heard_start.steady(milliseconds(*mixed_end) - mixed_ms);
+    const double start_heard_ms = g_heard_start.steady(milliseconds(*mixed_end) - mixed_ms, mixed_ms);
     const std::int32_t shift = g_offset_ms + song_position::output_shift_ms(start_heard_ms + mixed_ms - now_ms());
     ctx.rax = static_cast<std::uint32_t>(song_position::heard_ms(mixed_ms, shift));
 }

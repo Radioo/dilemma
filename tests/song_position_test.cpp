@@ -32,18 +32,30 @@ TEST_CASE("a position read before the next block is mixed does not move the star
 {
     song_position::HeardStart start;
 
-    CHECK(start.steady(500.0) == 500.0);
-    CHECK(start.steady(510.0) == 500.0);
-    CHECK(start.steady(500.0) == 500.0);
+    CHECK(start.steady(500.0, 100) == 500.0);
+    CHECK(start.steady(510.0, 100) == 500.0);
+    CHECK(start.steady(500.0, 111) == 500.0);
 }
 
-TEST_CASE("a later song start is taken over within three readings")
+TEST_CASE("a start that moves later in the same song is taken over within three readings")
 {
     song_position::HeardStart start;
 
-    static_cast<void>(start.steady(500.0));
-    static_cast<void>(start.steady(9000.0));
-    static_cast<void>(start.steady(9000.0));
+    static_cast<void>(start.steady(500.0, 100));
+    static_cast<void>(start.steady(520.0, 111));
+    static_cast<void>(start.steady(520.0, 123));
 
-    CHECK(start.steady(9000.0) == 9000.0);
+    CHECK(start.steady(520.0, 134) == 520.0);
+}
+
+TEST_CASE("the first reading of a new song never uses the start of the song before it")
+{
+    song_position::HeardStart start;
+
+    static_cast<void>(start.steady(500.0, 143577));
+    static_cast<void>(start.steady(500.0, 143588));
+    static_cast<void>(start.steady(500.0, 143600));
+
+    CHECK(start.steady(190000.0, 11) == 190000.0);
+    CHECK(start.steady(190000.0, 23) == 190000.0);
 }

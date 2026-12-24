@@ -27,8 +27,13 @@ std::int32_t output_shift_ms(double ms_until_mixed_is_heard)
         std::lround(exclusive_period_ms * exclusive_periods_ahead - ms_until_mixed_is_heard));
 }
 
-double HeardStart::steady(double observed_ms)
+double HeardStart::steady(double observed_ms, std::int32_t position_ms)
 {
+    const bool new_song = position_ms < m_last_position_ms;
+    if (new_song) {
+        m_count = 0;
+    }
+    m_last_position_ms = position_ms;
     m_recent.at(m_count % readings) = observed_ms;
     ++m_count;
     return *std::ranges::min_element(std::span(m_recent).first(std::min(m_count, readings)));
