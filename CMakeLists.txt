@@ -102,9 +102,11 @@ set(shared_sources
     src/sub_screen/byte_view.cpp
     src/sub_screen/common_frame.cpp
     src/sub_screen/contact_tracker.cpp
+    src/sub_screen/display.cpp
     src/sub_screen/file_bytes.cpp
     src/sub_screen/glyph_painter.cpp
     src/sub_screen/glyph_store.cpp
+    src/sub_screen/heads.cpp
     src/sub_screen/home_page.cpp
     src/sub_screen/ifs_package.cpp
     src/sub_screen/image_file.cpp
@@ -114,6 +116,8 @@ set(shared_sources
     src/sub_screen/layer.cpp
     src/sub_screen/list_scroll.cpp
     src/sub_screen/lz77.cpp
+    src/sub_screen/main_screen_place.cpp
+    src/sub_screen/main_screen_touch.cpp
     src/sub_screen/mesh_shape.cpp
     src/sub_screen/movie.cpp
     src/sub_screen/movie_clip.cpp
@@ -121,11 +125,16 @@ set(shared_sources
     src/sub_screen/number_pad.cpp
     src/sub_screen/options_page.cpp
     src/sub_screen/music_database.cpp
+    src/sub_screen/panel.cpp
+    src/sub_screen/panel_files.cpp
+    src/sub_screen/panel_loader.cpp
     src/sub_screen/badge_places.cpp
     src/sub_screen/picture.cpp
+    src/sub_screen/quad_renderer.cpp
     src/sub_screen/scroll_bar.cpp
     src/sub_screen/search_keyboard.cpp
     src/sub_screen/search_page.cpp
+    src/sub_screen/session.cpp
     src/sub_screen/setting_menu.cpp
     src/sub_screen/setting_slider.cpp
     src/sub_screen/song.cpp
@@ -138,7 +147,9 @@ set(shared_sources
     src/sub_screen/touch_area.cpp
     src/sub_screen/touch_button.cpp
     src/sub_screen/touch_effects.cpp
+    src/sub_screen/touch_input.cpp
     src/sub_screen/typed_words.cpp
+    src/sub_screen/window.cpp
 )
 set(x86_sources
     src/core/rtti.cpp
@@ -328,7 +339,23 @@ set(arch_sources ${x86_sources})
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(arch_sources ${x64_sources})
 endif()
-add_library(dilemma_core STATIC ${shared_sources} ${arch_sources})
+set(shader_dir "${CMAKE_BINARY_DIR}/shaders")
+file(MAKE_DIRECTORY "${shader_dir}")
+find_program(FXC fxc REQUIRED)
+foreach(shader vertex pixel blue magenta lettering whitened)
+    set(profile ps_3_0)
+    if(shader STREQUAL vertex)
+        set(profile vs_3_0)
+    endif()
+    add_custom_command(
+        OUTPUT "${shader_dir}/quad_${shader}_shader.h"
+        COMMAND "${FXC}" /nologo /O3 /WX /T ${profile} /E ${shader}_main /Vn quad_${shader}_shader
+                /Fh "${shader_dir}/quad_${shader}_shader.h" "${CMAKE_SOURCE_DIR}/shaders/quad.hlsl"
+        DEPENDS shaders/quad.hlsl
+        VERBATIM)
+    list(APPEND shader_headers "${shader_dir}/quad_${shader}_shader.h")
+endforeach()
+add_library(dilemma_core STATIC ${shared_sources} ${arch_sources} ${shader_headers})
 set(version_dir "${CMAKE_BINARY_DIR}/generated")
 add_custom_target(dilemma_version
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DOUTPUT_DIR=${version_dir}"
@@ -337,7 +364,7 @@ add_custom_target(dilemma_version
     VERBATIM)
 
 add_dependencies(dilemma_core dilemma_version)
-target_include_directories(dilemma_core PUBLIC src "${version_dir}")
+target_include_directories(dilemma_core PUBLIC src "${version_dir}" "${shader_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
 target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm bcrypt
@@ -383,6 +410,9 @@ set(test_sources
     tests/keypad_presses_test.cpp
     tests/millisecond_text_test.cpp
     tests/text_test.cpp
+    tests/main_screen_place_test.cpp
+    tests/heads_test.cpp
+    tests/panel_files_test.cpp
     tests/knob_filter_test.cpp
     tests/glide_test.cpp
     tests/menu_poses_test.cpp
