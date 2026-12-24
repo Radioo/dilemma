@@ -16,6 +16,7 @@ struct ImageFile {
 
 using ImageFiles = std::vector<ImageFile>;
 
+[[nodiscard]] TextureSheets read_png_file(const std::filesystem::path& file);
 [[nodiscard]] TextureSheets read_image_file(const std::filesystem::path& file);
 void add_image_file(AssetLibrary& assets, const ImageFile& images);
 

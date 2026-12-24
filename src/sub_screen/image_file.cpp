@@ -9,6 +9,9 @@ namespace dilemma::sub_screen {
 
 TextureSheets read_image_file(const std::filesystem::path& file)
 {
+    if (file.extension() == ".png") {
+        return read_png_file(file);
+    }
     return file.extension() == ".ifs" ? read_texture_sheets(IfsPackage::load(file))
                                       : read_texture_package(read_file(file));
 }

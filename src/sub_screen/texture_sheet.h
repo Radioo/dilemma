@@ -6,19 +6,28 @@
 #include <cstdint>
 #include <flat_map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dilemma::sub_screen {
 
 enum class PixelFormat {
     bgra,
+    bc1,
     bc3
+};
+
+struct RowLayout {
+    std::size_t rows = 0;
+    std::size_t bytes = 0;
 };
 
 enum class SheetTint {
     none,
     blue,
     magenta,
+    pink,
+    gold,
     white
 };
 
@@ -52,6 +61,8 @@ struct TextureSheets {
     std::flat_map<std::string, SheetImage, std::less<>> images;
 };
 
+[[nodiscard]] PixelFormat pixel_format_named(std::string_view name);
+[[nodiscard]] RowLayout rows_of(PixelFormat format, int width, int height);
 [[nodiscard]] TextureSheets read_texture_sheets(const IfsPackage& package);
 
 }

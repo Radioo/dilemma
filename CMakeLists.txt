@@ -125,6 +125,7 @@ set(shared_sources
     src/sub_screen/movie_clip.cpp
     src/sub_screen/movie_script.cpp
     src/sub_screen/number_pad.cpp
+    src/sub_screen/png_file.cpp
     src/sub_screen/options_page.cpp
     src/sub_screen/music_database.cpp
     src/sub_screen/panel.cpp
@@ -390,7 +391,7 @@ add_dependencies(dilemma_core dilemma_version)
 target_include_directories(dilemma_core PUBLIC src "${version_dir}" "${shader_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
-target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm bcrypt
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 windowscodecs winhttp gdi32 msacm32 winmm bcrypt
                                            md4c::md4c nlohmann_json::nlohmann_json pugixml::pugixml
                                            unordered_dense::unordered_dense)
 
@@ -435,6 +436,7 @@ set(test_sources
     tests/keypad_presses_test.cpp
     tests/millisecond_text_test.cpp
     tests/text_test.cpp
+    tests/texture_sheet_test.cpp
     tests/main_screen_place_test.cpp
     tests/heads_test.cpp
     tests/panel_files_test.cpp
