@@ -100,10 +100,12 @@ set(shared_sources
     src/hook/qpc_wait.cpp
     src/sub_screen/asset_library.cpp
     src/sub_screen/byte_view.cpp
+    src/sub_screen/common_frame.cpp
     src/sub_screen/contact_tracker.cpp
     src/sub_screen/file_bytes.cpp
     src/sub_screen/glyph_painter.cpp
     src/sub_screen/glyph_store.cpp
+    src/sub_screen/home_page.cpp
     src/sub_screen/ifs_package.cpp
     src/sub_screen/image_file.cpp
     src/sub_screen/kana.cpp
@@ -116,12 +118,19 @@ set(shared_sources
     src/sub_screen/movie.cpp
     src/sub_screen/movie_clip.cpp
     src/sub_screen/movie_script.cpp
+    src/sub_screen/number_pad.cpp
+    src/sub_screen/options_page.cpp
     src/sub_screen/music_database.cpp
     src/sub_screen/badge_places.cpp
     src/sub_screen/picture.cpp
     src/sub_screen/scroll_bar.cpp
+    src/sub_screen/search_keyboard.cpp
+    src/sub_screen/search_page.cpp
+    src/sub_screen/setting_menu.cpp
+    src/sub_screen/setting_slider.cpp
     src/sub_screen/song.cpp
     src/sub_screen/song_search.cpp
+    src/sub_screen/sub_screen.cpp
     src/sub_screen/strip.cpp
     src/sub_screen/text.cpp
     src/sub_screen/texture_package.cpp
