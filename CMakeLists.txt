@@ -42,6 +42,7 @@ set(shared_sources
     src/core/device_clock.cpp
     src/core/dsound_buffer.cpp
     src/core/dsound_emu.cpp
+    src/core/key_taps.cpp
     src/core/keypad_presses.cpp
     src/core/knob_filter.cpp
     src/core/display_sync.cpp
@@ -161,6 +162,11 @@ set(x86_sources
     src/features/fast_slow_indicator.cpp
     src/features/fast_slow_options.cpp
     src/features/input_hold.cpp
+    src/features/keypad_taps.cpp
+    src/features/lane_speed_choice.cpp
+    src/features/menu_countdown.cpp
+    src/features/pin_box.cpp
+    src/features/system_sound.cpp
     src/features/knob_queries_x86.cpp
     src/features/laser_places.cpp
     src/features/light_patterns.cpp
@@ -194,12 +200,14 @@ set(x86_sources
     src/games/booth/frame_pools.cpp
     src/games/booth/gameplay_rate.cpp
     src/games/booth/green_number.cpp
+    src/games/booth/headphones.cpp
     src/games/booth/hi_speed_limit.cpp
     src/games/booth/hud_update.cpp
     src/games/booth/install.cpp
     src/games/booth/laser_scroll.cpp
     src/games/booth/lobby_jump.cpp
     src/games/booth/menu_clock.cpp
+    src/games/booth/menu_countdown.cpp
     src/games/booth/menu_motion.cpp
     src/games/booth/menu_rate.cpp
     src/games/booth/music_select_steps.cpp
@@ -264,6 +272,7 @@ set(x86_sources
     src/games/infinite_infection/frame_cues.cpp
     src/games/infinite_infection/frame_loop.cpp
     src/games/infinite_infection/gameplay_rate.cpp
+    src/games/infinite_infection/headphones.cpp
     src/games/infinite_infection/hi_speed_limit.cpp
     src/games/infinite_infection/hud_steps.cpp
     src/games/infinite_infection/hud_update.cpp
@@ -275,6 +284,7 @@ set(x86_sources
     src/games/infinite_infection/laser_scroll.cpp
     src/games/infinite_infection/lane_wobble.cpp
     src/games/infinite_infection/lobby_jump.cpp
+    src/games/infinite_infection/menu_countdown.cpp
     src/games/infinite_infection/play_offsets.cpp
     src/games/infinite_infection/saved_offsets.cpp
     src/games/infinite_infection/scene_base.cpp
@@ -407,6 +417,7 @@ set(test_sources
     tests/lane_place_test.cpp
     tests/dsound_emu_test.cpp
     tests/contact_tracker_test.cpp
+    tests/key_taps_test.cpp
     tests/keypad_presses_test.cpp
     tests/millisecond_text_test.cpp
     tests/text_test.cpp
@@ -434,6 +445,7 @@ set(test_sources
     tests/song_position_test.cpp
     tests/list_scroll_test.cpp
     tests/song_search_test.cpp
+    tests/sub_screen_values_test.cpp
     tests/typed_words_test.cpp
     tests/wasapi_emu_test.cpp
     tests/placing_steps_test.cpp
