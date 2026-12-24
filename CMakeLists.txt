@@ -86,6 +86,7 @@ set(shared_sources
     src/features/knob_input.cpp
     src/features/release_check.cpp
     src/features/release_screen.cpp
+    src/features/letter_pictures.cpp
     src/hook/avs_files.cpp
     src/hook/build.cpp
     src/hook/display_scan.cpp
@@ -162,6 +163,7 @@ set(x86_sources
     src/games/gravity_wars/counting_draws.cpp
     src/games/gravity_wars/clip_tints.cpp
     src/games/gravity_wars/song_monitor.cpp
+    src/games/gravity_wars/letter_pictures.cpp
     src/games/gravity_wars/draw_queues.cpp
     src/games/gravity_wars/drawn_once.cpp
     src/games/gravity_wars/early_presses.cpp
@@ -211,6 +213,7 @@ set(x86_sources
     src/games/infinite_infection/scene_base.cpp
     src/games/infinite_infection/song_end.cpp
     src/games/infinite_infection/song_frame_starts.cpp
+    src/games/infinite_infection/letter_pictures.cpp
     src/games/infinite_infection/song_ticks.cpp
     src/games/infinite_infection/stage_loading.cpp
     src/games/infinite_infection/state_formulas.cpp
@@ -247,6 +250,7 @@ set(x64_sources
     src/games/vivid_wave/lane_halfway.cpp
     src/games/vivid_wave/lane_places.cpp
     src/games/vivid_wave/live2d_halfway.cpp
+    src/games/vivid_wave/letter_pictures.cpp
     src/games/vivid_wave/lobby_jump.cpp
     src/games/vivid_wave/menu_motion.cpp
     src/games/vivid_wave/menu_motions.cpp
@@ -259,6 +263,7 @@ set(x64_sources
     src/games/vivid_wave/second_update.cpp
     src/games/vivid_wave/song_monitor.cpp
     src/games/vivid_wave/song_previews.cpp
+    src/games/vivid_wave/text_atlas.cpp
     src/games/vivid_wave/text_lines.cpp
 )
 set(arch_sources ${x86_sources})
@@ -344,6 +349,7 @@ set(test_sources
     tests/remembered_test.cpp
     tests/latest_job_test.cpp
     tests/s3v_file_test.cpp
+    tests/wait_queue_test.cpp
     tests/song_folder_test.cpp
 )
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)

@@ -22,6 +22,7 @@
 #include "games/infinite_infection/hud_update.h"
 #include "games/infinite_infection/lane_wobble.h"
 #include "games/infinite_infection/laser_scroll.h"
+#include "games/infinite_infection/letter_pictures.h"
 #include "games/infinite_infection/lobby_jump.h"
 #include "games/infinite_infection/menu_glides.h"
 #include "games/infinite_infection/menu_rate.h"
@@ -235,6 +236,9 @@ void install(const Config& config)
     }
     if (config.fps) {
         install_frame_rate();
+    }
+    if (!letter_pictures::install()) {
+        game_log::write("text: unknown build, new letters are drawn on the game thread");
     }
     install_input();
     install_hud();

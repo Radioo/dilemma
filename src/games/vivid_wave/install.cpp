@@ -10,9 +10,11 @@
 #include "games/vivid_wave/frame_loop.h"
 #include "games/vivid_wave/hi_speed_limit.h"
 #include "games/vivid_wave/known_song_files.h"
+#include "games/vivid_wave/letter_pictures.h"
 #include "games/vivid_wave/lobby_jump.h"
 #include "games/vivid_wave/second_update.h"
 #include "games/vivid_wave/song_previews.h"
+#include "games/vivid_wave/text_atlas.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -77,6 +79,9 @@ void install_background_loading()
 {
     if (!known_song_files::install() || !song_previews::install()) {
         game_log::write("music select: unknown build, songs load on the game thread");
+    }
+    if (!letter_pictures::install() || !text_atlas::install()) {
+        game_log::write("text: unknown build, new letters are drawn on the game thread");
     }
 }
 
