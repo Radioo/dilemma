@@ -141,6 +141,33 @@ TEST_CASE("a buffer size DirectSound rejects is rejected the same way")
 
 namespace {
 
+class MemoryLimit {
+public:
+    explicit MemoryLimit(std::size_t bytes) : m_job(CreateJobObjectW(nullptr, nullptr))
+    {
+        REQUIRE(AssignProcessToJobObject(m_job, GetCurrentProcess()) != FALSE);
+        REQUIRE(set({.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY}, bytes));
+    }
+    MemoryLimit(const MemoryLimit&) = delete;
+    MemoryLimit(MemoryLimit&&) = delete;
+    MemoryLimit& operator=(const MemoryLimit&) = delete;
+    MemoryLimit& operator=(MemoryLimit&&) = delete;
+    ~MemoryLimit()
+    {
+        static_cast<void>(set({}, 0));
+        CloseHandle(m_job);
+    }
+
+private:
+    [[nodiscard]] bool set(const JOBOBJECT_BASIC_LIMIT_INFORMATION& limits, std::size_t bytes) const
+    {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION extended{.BasicLimitInformation = limits, .ProcessMemoryLimit = bytes};
+        return SetInformationJobObject(m_job, JobObjectExtendedLimitInformation, &extended, sizeof(extended)) != FALSE;
+    }
+
+    HANDLE m_job;
+};
+
 struct Exhausted {
     HRESULT result = DS_OK;
     bool failed_buffer_null = false;
@@ -165,6 +192,7 @@ Exhausted create_until_failure()
 
 TEST_CASE("running out of memory is reported as DSERR_OUTOFMEMORY, never thrown")
 {
+    const MemoryLimit limit(1ULL << 30);
     const Exhausted exhausted = create_until_failure();
     CHECK(exhausted.result == DSERR_OUTOFMEMORY);
     CHECK(exhausted.failed_buffer_null);
