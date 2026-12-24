@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 
 namespace dilemma::afp_pose {
 
@@ -12,6 +13,8 @@ constexpr std::size_t camera_focal = 0;
 constexpr std::size_t camera_height = 4;
 constexpr std::size_t x_axis = 0;
 constexpr std::size_t y_axis = 4;
+constexpr std::size_t axis_size = 3;
+constexpr float largest_turn = 0.75F * std::numbers::pi_v<float>;
 
 float mix(float from, float to, float t)
 {
@@ -74,27 +77,64 @@ Axes turning_lerp(const Axes& from, const Axes& to, float t)
         .y = linear_lerp(turned(from.y, from_turn), turned(to.y, to_turn), t)};
 }
 
-afp_math::Matrix turning_lerp(const afp_math::Matrix& from, const afp_math::Matrix& to, float t)
+bool flips(const Axes& from, const Axes& to)
+{
+    return std::abs(turn_between(from, to)) > largest_turn;
+}
+
+Axes axes_of(const afp_math::Matrix& matrix)
 {
     using namespace afp_math::matrix_index;
-    const Axes axes = turning_lerp(Axes{{from[a], from[b]}, {from[c], from[d]}}, {{to[a], to[b]}, {to[c], to[d]}}, t);
-    afp_math::Matrix out = linear_lerp(from, to, t);
-    out[a] = axes.x[0];
-    out[b] = axes.x[1];
-    out[c] = axes.y[0];
-    out[d] = axes.y[1];
+    return {.x = {matrix[a], matrix[b]}, .y = {matrix[c], matrix[d]}};
+}
+
+Axes axes_of(const Matrix3d& matrix)
+{
+    return {.x = {matrix[x_axis], matrix[x_axis + 1]}, .y = {matrix[y_axis], matrix[y_axis + 1]}};
+}
+
+afp_math::Matrix flipped(const afp_math::Matrix& matrix)
+{
+    using namespace afp_math::matrix_index;
+    afp_math::Matrix out = matrix;
+    for (const std::size_t part : {a, b, c, d}) {
+        out[part] = -out[part];
+    }
     return out;
 }
 
-Matrix3d turning_lerp(const Matrix3d& from, const Matrix3d& to, float t)
+Matrix3d flipped(const Matrix3d& matrix)
 {
-    const Axes axes = turning_lerp(Axes{{from[x_axis], from[x_axis + 1]}, {from[y_axis], from[y_axis + 1]}},
-        {{to[x_axis], to[x_axis + 1]}, {to[y_axis], to[y_axis + 1]}}, t);
-    Matrix3d out = linear_lerp(from, to, t);
-    out[x_axis] = axes.x[0];
-    out[x_axis + 1] = axes.x[1];
-    out[y_axis] = axes.y[0];
-    out[y_axis + 1] = axes.y[1];
+    Matrix3d out = matrix;
+    for (std::size_t part = 0; part < axis_size; ++part) {
+        out[x_axis + part] = -out[x_axis + part];
+        out[y_axis + part] = -out[y_axis + part];
+    }
+    return out;
+}
+
+void set_axes(afp_math::Matrix& matrix, const Axes& axes)
+{
+    using namespace afp_math::matrix_index;
+    matrix[a] = axes.x[0];
+    matrix[b] = axes.x[1];
+    matrix[c] = axes.y[0];
+    matrix[d] = axes.y[1];
+}
+
+void set_axes(Matrix3d& matrix, const Axes& axes)
+{
+    matrix[x_axis] = axes.x[0];
+    matrix[x_axis + 1] = axes.x[1];
+    matrix[y_axis] = axes.y[0];
+    matrix[y_axis + 1] = axes.y[1];
+}
+
+template <typename AnyMatrix> AnyMatrix turning_lerp(const AnyMatrix& from, const AnyMatrix& to, float t)
+{
+    const AnyMatrix target = flips(axes_of(from), axes_of(to)) ? flipped(to) : to;
+    AnyMatrix out = linear_lerp(from, target, t);
+    set_axes(out, turning_lerp(axes_of(from), axes_of(target), t));
     return out;
 }
 

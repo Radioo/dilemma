@@ -85,3 +85,27 @@ TEST_CASE("a clip that only moves or scales keeps its exact shape", "[afp_pose]"
     const Pose halfway = lerp(before, after, half);
     CHECK(halfway.matrix == dilemma::afp_math::Matrix{2.0F, 0.0F, 0.0F, 1.5F, 5.0F, 0.0F});
 }
+
+TEST_CASE("a picture flipped upside down between two frames keeps its direction halfway", "[afp_pose]")
+{
+    const Pose before = flat({-1.0F, 0.0F, 0.0F, -0.95F, 71.65F, 90.5F});
+    const Pose after = flat({1.0F, 0.0F, 0.0F, 0.92F, 75.4F, 99.4F});
+    const Pose halfway = lerp(before, after, half);
+    check_linear_part(halfway, {-1.0F, 0.0F, 0.0F, -0.935F});
+    CHECK(halfway.matrix[4] == Approx(73.525F));
+    CHECK(halfway.matrix[5] == Approx(94.95F));
+}
+
+TEST_CASE("a flip with a small turn makes half of that turn halfway", "[afp_pose]")
+{
+    const Pose before = flat({-1.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F});
+    const Pose after = flat({0.8660254F, 0.5F, -0.5F, 0.8660254F, 0.0F, 0.0F});
+    check_linear_part(lerp(before, after, half), {-0.9659258F, -0.2588190F, 0.2588190F, -0.9659258F});
+}
+
+TEST_CASE("a clip spinning fast is halfway through its turn", "[afp_pose]")
+{
+    const Pose before = flat({1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F});
+    const Pose after = flat({-0.5F, 0.8660254F, -0.8660254F, -0.5F, 0.0F, 0.0F});
+    check_linear_part(lerp(before, after, half), {0.5F, 0.8660254F, -0.8660254F, 0.5F});
+}
