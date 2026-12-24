@@ -1,5 +1,6 @@
 #include "games/gravity_wars/draw_queues.h"
 
+#include "core/clip_handles.h"
 #include "core/memory.h"
 #include "games/gravity_wars/edition.h"
 #include "hook/game_module.h"
@@ -79,8 +80,14 @@ struct Mark {
     std::size_t font_count = 0;
 };
 
-constexpr PerEdition<game::Global<std::uint32_t>> clip_lookups{
+namespace clip_lookups {
+constexpr PerEdition<std::uintptr_t> handles{.gravity_wars = 0x86EC2F8, .heavenly_haven = 0x8736578};
+constexpr PerEdition<ClipHandles> layout{
+    .gravity_wars{.size = 0x208, .clip{0x100}}, .heavenly_haven{.size = 0x20C, .clip{0x100}}};
+constexpr PerEdition<game::Global<std::uint32_t>> used{
     .gravity_wars{0x86EC2F8 + 0x82000}, .heavenly_haven{0x8736578 + 0x83000}};
+}
+
 using ClearFont = void(__cdecl*)(std::uintptr_t);
 using RemoveNode = int(__fastcall*)(int, std::uintptr_t, std::int32_t);
 
@@ -176,6 +183,12 @@ void rewind_glyphs()
     }
 }
 
+void rewind_clip_lookups()
+{
+    clip_lookups::layout->empty(game::address(*clip_lookups::handles), g_mark.clip_lookups, clip_lookups::used->get());
+    clip_lookups::used->set(g_mark.clip_lookups);
+}
+
 }
 
 bool install()
@@ -191,7 +204,7 @@ void mark_before_draws()
 {
     g_text_kept = true;
     g_mark.sprites = sprites::used->get();
-    g_mark.clip_lookups = clip_lookups->get();
+    g_mark.clip_lookups = clip_lookups::used->get();
     g_mark.glyphs = glyphs::count->get();
     g_mark.first_nodes = read<glyphs::Nodes>(glyphs::first_nodes->get());
     g_mark.last_nodes = read<glyphs::Nodes>(glyphs::last_nodes->get());
@@ -209,7 +222,7 @@ void rewind_to_mark()
     rewind_sprites();
     rewind_glyphs();
     rewind_fonts();
-    clip_lookups->set(g_mark.clip_lookups);
+    rewind_clip_lookups();
 }
 
 void clear_text()

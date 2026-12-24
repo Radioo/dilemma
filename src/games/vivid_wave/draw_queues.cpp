@@ -1,5 +1,6 @@
 #include "games/vivid_wave/draw_queues.h"
 
+#include "core/clip_handles.h"
 #include "core/memory.h"
 #include "games/vivid_wave/sites.h"
 #include "games/vivid_wave/text_lines.h"
@@ -45,7 +46,11 @@ constexpr CodeSite clear_callback{0x6053C0, {0xE9, 0xDB, 0x06, 0x00, 0x00}};
 constexpr CodeSite clear_font{0x605AA0, {0x48, 0x83, 0xEC, 0x08, 0x80}};
 }
 
-constexpr game::Global<std::uint32_t> clip_lookups{0xF1DB50};
+namespace clip_lookups {
+constexpr std::uintptr_t handles = 0xE11B50;
+constexpr ClipHandles layout{.size = 0x218, .clip{0x200}};
+constexpr game::Global<std::uint32_t> used{0xF1DB50};
+}
 
 using ClearFont = void (*)(std::uintptr_t font);
 
@@ -108,6 +113,12 @@ void rewind_glyphs()
     }
 }
 
+void rewind_clip_lookups()
+{
+    clip_lookups::layout.empty(game::address(clip_lookups::handles), g_mark.clip_lookups, clip_lookups::used.get());
+    clip_lookups::used.set(g_mark.clip_lookups);
+}
+
 }
 
 bool install()
@@ -123,7 +134,7 @@ void mark_before_draws()
 {
     g_text_kept = true;
     g_mark.sprites = sprites::used.get();
-    g_mark.clip_lookups = clip_lookups.get();
+    g_mark.clip_lookups = clip_lookups::used.get();
     g_mark.glyphs = glyphs::count.get();
     g_mark.first_nodes = read<glyphs::Nodes>(glyphs::first_nodes.get());
     g_mark.last_nodes = read<glyphs::Nodes>(glyphs::last_nodes.get());
@@ -145,7 +156,7 @@ void rewind_to_mark()
     for (const FontMark& mark : g_mark.fonts) {
         text_lines::remove_from(mark.font, mark.vertices);
     }
-    clip_lookups.set(g_mark.clip_lookups);
+    rewind_clip_lookups();
 }
 
 void clear_text()

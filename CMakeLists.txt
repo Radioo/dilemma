@@ -30,6 +30,7 @@ set(shared_sources
     src/core/afp_clip_params.cpp
     src/core/afp_clip_steps.cpp
     src/core/clip_follow.cpp
+    src/core/clip_handles.cpp
     src/core/vertex_colors.cpp
     src/core/written_colors.cpp
     src/core/used_draws.cpp
@@ -413,6 +414,7 @@ set(test_sources
     tests/badge_places_test.cpp
     tests/afp_clip_params_test.cpp
     tests/clip_follow_test.cpp
+    tests/clip_handles_test.cpp
     tests/vertex_colors_test.cpp
     tests/written_colors_test.cpp
     tests/used_draws_test.cpp
