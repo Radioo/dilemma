@@ -1,5 +1,6 @@
 #include "sub_screen/panel_files.h"
 
+#include "sub_screen/file_bytes.h"
 #include "sub_screen/ifs_package.h"
 
 #include <algorithm>
@@ -17,6 +18,7 @@ constexpr std::array packages{
 constexpr const char* number_font_file = "font/0001";
 constexpr const wchar_t* number_font_name = L"Continuum Medium";
 constexpr const char* word_font_file = "font/DF-HeiSeiMaruGothic-W4.ttc";
+constexpr const char* letters_file = "modules/soundvoltex.dll";
 constexpr const wchar_t* word_font_name = L"DFPHSMaruGothic-W4";
 
 bool has_panel_files(const std::filesystem::path& graphics)
@@ -60,6 +62,11 @@ GlyphPainters panel_fonts(const std::filesystem::path& graphics)
 {
     return {GlyphPainter(graphics / number_font_file, {.name = number_font_name}),
         GlyphPainter(graphics / word_font_file, {.name = word_font_name, .charset = SHIFTJIS_CHARSET})};
+}
+
+LetterAtlas panel_letters(const std::filesystem::path& graphics)
+{
+    return read_letter_atlas(read_file(graphics.parent_path().parent_path() / letters_file));
 }
 
 }

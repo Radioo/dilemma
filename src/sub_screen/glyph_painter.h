@@ -1,5 +1,6 @@
 #pragma once
 
+#include "sub_screen/letter_atlas.h"
 #include "sub_screen/text.h"
 #include "sub_screen/texture_sheet.h"
 
@@ -28,6 +29,7 @@ struct PaintedGlyph {
     TextureSheet sheet;
     int start = 0;
     int advance = 0;
+    int rise = 0;
 };
 
 struct FontFace {
@@ -40,6 +42,7 @@ public:
     GlyphPainter(const std::filesystem::path& font_file, FontFace face);
 
     [[nodiscard]] PaintedGlyph paint(const TextStyle& style, wchar_t letter) const;
+    [[nodiscard]] PaintedGlyph paint(const TextStyle& style, const LetterPicture& letter) const;
 
 private:
     std::unique_ptr<std::remove_pointer_t<HANDLE>, FontDelete> m_font;

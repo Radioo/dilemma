@@ -116,6 +116,7 @@ set(shared_sources
     src/sub_screen/kbin.cpp
     src/sub_screen/keyboard_keys.cpp
     src/sub_screen/layer.cpp
+    src/sub_screen/letter_atlas.cpp
     src/sub_screen/list_scroll.cpp
     src/sub_screen/lz77.cpp
     src/sub_screen/main_screen_place.cpp
@@ -442,6 +443,7 @@ set(test_sources
     tests/texture_sheet_test.cpp
     tests/main_screen_place_test.cpp
     tests/heads_test.cpp
+    tests/letter_atlas_test.cpp
     tests/panel_files_test.cpp
     tests/knob_filter_test.cpp
     tests/glide_test.cpp

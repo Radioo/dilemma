@@ -221,4 +221,27 @@ PaintedGlyph GlyphPainter::paint(const TextStyle& style, wchar_t letter) const
     return glyph;
 }
 
+PaintedGlyph GlyphPainter::paint(const TextStyle& style, const LetterPicture& letter) const
+{
+    const std::unique_ptr<std::remove_pointer_t<HDC>, DcDelete> own_context(CreateCompatibleDC(nullptr));
+    TEXTMETRICW line{};
+    {
+        const GdiObject font = create_font(m_face, style.size);
+        const Selected chosen(own_context.get(), font.get());
+        GetTextMetricsW(own_context.get(), &line);
+    }
+    const int above = style.outline + static_cast<int>(line.tmAscent) + 1 - letter.height;
+    const int rise = std::max(0, -above);
+    const int height = static_cast<int>(line.tmHeight) + 2 * style.outline + rise;
+    PaintedGlyph glyph{.sheet = {.width = letter.width, .height = height}, .advance = letter.width, .rise = rise};
+    const std::size_t before = static_cast<std::size_t>(letter.width) * static_cast<std::size_t>(above + rise);
+    glyph.sheet.pixels.assign(before * bytes_per_pixel, 0);
+    for (const std::uint8_t amount : letter.coverage) {
+        glyph.sheet.pixels.append_range(mixed(0, amount));
+    }
+    glyph.sheet.pixels.resize(
+        static_cast<std::size_t>(letter.width) * static_cast<std::size_t>(height) * bytes_per_pixel);
+    return glyph;
+}
+
 }
