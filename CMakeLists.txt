@@ -230,6 +230,9 @@ set(x86_sources
     src/games/booth/status_reads.cpp
     src/games/booth/song_catalog.cpp
     src/games/booth/song_wheel.cpp
+    src/games/booth/sub_screen.cpp
+    src/games/booth/sub_screen_art.cpp
+    src/games/booth/sub_screen_theme.cpp
     src/games/gravity_wars/appeal_card_fades.cpp
     src/games/gravity_wars/audio.cpp
     src/games/gravity_wars/clip_followers.cpp

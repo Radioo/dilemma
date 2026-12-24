@@ -38,6 +38,7 @@
 #include "games/booth/sort_dial_rate.h"
 #include "games/booth/state_frames.h"
 #include "games/booth/status_reads.h"
+#include "games/booth/sub_screen.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -229,6 +230,9 @@ void install(const Config& config)
     }
     install_input();
     install_hud();
+    if (config.sub_screen && !sub_screen::install(frames_per_update)) {
+        game_log::write("sub screen: unknown build, not shown");
+    }
 }
 
 }

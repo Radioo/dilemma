@@ -18,6 +18,7 @@ struct Config {
     std::string asio_device;
     int asio_outputs = output_pairs::stereo_outputs;
     double audio_offset_ms = 0.0;
+    bool sub_screen = false;
 };
 
 [[nodiscard]] Config load_config(const std::filesystem::path& ini);
