@@ -9,8 +9,10 @@
 #include "games/vivid_wave/audio.h"
 #include "games/vivid_wave/frame_loop.h"
 #include "games/vivid_wave/hi_speed_limit.h"
+#include "games/vivid_wave/known_song_files.h"
 #include "games/vivid_wave/lobby_jump.h"
 #include "games/vivid_wave/second_update.h"
+#include "games/vivid_wave/song_previews.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -71,6 +73,13 @@ void install_input()
     }
 }
 
+void install_background_loading()
+{
+    if (!known_song_files::install() || !song_previews::install()) {
+        game_log::write("music select: unknown build, songs load on the game thread");
+    }
+}
+
 void install_frame_rate()
 {
     if (!frame_loop::install()) {
@@ -102,6 +111,7 @@ void install(const Config& config)
         game_log::write("audio: unknown build, ASIO output not installed");
     }
     install_input();
+    install_background_loading();
     if (config.fps) {
         install_frame_rate();
     }

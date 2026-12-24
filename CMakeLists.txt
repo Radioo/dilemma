@@ -58,6 +58,8 @@ set(shared_sources
     src/core/sort_dial.cpp
     src/core/relocations.cpp
     src/core/release_feed.cpp
+    src/core/s3v_file.cpp
+    src/core/song_folder.cpp
     src/core/release_notes.cpp
     src/core/release_page.cpp
     src/core/release_version.cpp
@@ -84,6 +86,7 @@ set(shared_sources
     src/features/knob_input.cpp
     src/features/release_check.cpp
     src/features/release_screen.cpp
+    src/hook/avs_files.cpp
     src/hook/build.cpp
     src/hook/display_scan.cpp
     src/hook/game_log.cpp
@@ -240,6 +243,7 @@ set(x64_sources
     src/games/vivid_wave/halfway_placements.cpp
     src/games/vivid_wave/hi_speed_limit.cpp
     src/games/vivid_wave/install.cpp
+    src/games/vivid_wave/known_song_files.cpp
     src/games/vivid_wave/lane_halfway.cpp
     src/games/vivid_wave/lane_places.cpp
     src/games/vivid_wave/live2d_halfway.cpp
@@ -254,6 +258,7 @@ set(x64_sources
     src/games/vivid_wave/second_song_update.cpp
     src/games/vivid_wave/second_update.cpp
     src/games/vivid_wave/song_monitor.cpp
+    src/games/vivid_wave/song_previews.cpp
     src/games/vivid_wave/text_lines.cpp
 )
 set(arch_sources ${x86_sources})
@@ -336,6 +341,10 @@ set(test_sources
     tests/saved_ranges_test.cpp
     tests/song_halves_test.cpp
     tests/tick_grid_test.cpp
+    tests/remembered_test.cpp
+    tests/latest_job_test.cpp
+    tests/s3v_file_test.cpp
+    tests/song_folder_test.cpp
 )
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     list(APPEND test_sources
