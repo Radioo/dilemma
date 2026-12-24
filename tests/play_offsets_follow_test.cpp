@@ -1,6 +1,6 @@
 #include "core/memory.h"
 #include "features/play_offsets.h"
-#include "features/profile_offsets.h"
+#include "features/profile_settings.h"
 #include "hook/game_module.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,7 +9,7 @@
 #include <string_view>
 
 namespace play_offsets = dilemma::play_offsets;
-namespace profile_offsets = dilemma::profile_offsets;
+namespace profile_settings = dilemma::profile_settings;
 
 namespace {
 
@@ -27,7 +27,7 @@ int __cdecl stored_offsets(int, int, const char* path, int, void* destination, i
 
 void load_profile()
 {
-    profile_offsets::read(dilemma::address_of(dilemma::game::code_pointer(&found_node)),
+    profile_settings::read(dilemma::address_of(dilemma::game::code_pointer(&found_node)),
         dilemma::address_of(dilemma::game::code_pointer(&stored_offsets)), 1);
 }
 
@@ -54,7 +54,8 @@ TEST_CASE("The first matching screen of a credit takes the offsets the profile l
 
 TEST_CASE("A first matching screen with no profile load starts both offsets at 0")
 {
-    play_offsets::set({3, 4});
+    play_offsets::set(play_offsets::audio, 3);
+    play_offsets::set(play_offsets::video, 4);
     load_profile();
     first_matching();
     first_matching();
@@ -74,7 +75,7 @@ TEST_CASE("The matching screens of later tracks keep the offsets of the credit")
 TEST_CASE("Keys typed on the matching screen move the offsets")
 {
     first_matching();
-    play_offsets::set({});
+    play_offsets::set(play_offsets::video, 0);
     play_offsets::follow(
         {.matching = true, .first_track = true, .held = play_offsets::Keypad{}, .audio_editable = true});
     play_offsets::Keypad held{};

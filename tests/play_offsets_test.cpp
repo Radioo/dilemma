@@ -19,11 +19,17 @@ void press(std::size_t key, bool audio_editable = true)
     play_offsets::read_keypad({}, true, audio_editable);
 }
 
+void start_at(int audio, int video)
+{
+    play_offsets::set(play_offsets::audio, audio);
+    play_offsets::set(play_offsets::video, video);
+}
+
 }
 
 TEST_CASE("8 and 2 step the audio offset, 9 and 3 the video offset, one millisecond a press")
 {
-    play_offsets::set({});
+    start_at(0, 0);
     press(8);
     press(8);
     press(3);
@@ -37,7 +43,7 @@ TEST_CASE("8 and 2 step the audio offset, 9 and 3 the video offset, one millisec
 
 TEST_CASE("a held key counts once")
 {
-    play_offsets::set({});
+    start_at(0, 0);
     for (int i = 0; i < 5; ++i) {
         play_offsets::read_keypad(with(9), true, true);
     }
@@ -46,7 +52,7 @@ TEST_CASE("a held key counts once")
 
 TEST_CASE("the offsets stop at 64 ms either way")
 {
-    play_offsets::set({});
+    start_at(0, 0);
     for (int i = 0; i < 80; ++i) {
         press(9);
     }
@@ -55,7 +61,7 @@ TEST_CASE("the offsets stop at 64 ms either way")
 
 TEST_CASE("keys do nothing outside editing, and audio keys do nothing while audio cannot be moved")
 {
-    play_offsets::set({});
+    start_at(0, 0);
     play_offsets::read_keypad(with(9), false, true);
     play_offsets::read_keypad({}, false, true);
     press(8, false);
@@ -64,9 +70,9 @@ TEST_CASE("keys do nothing outside editing, and audio keys do nothing while audi
 
 TEST_CASE("loaded offsets are kept within 64 ms either way")
 {
-    play_offsets::set({-3, 200});
+    start_at(-3, 200);
     CHECK(play_offsets::value(play_offsets::audio) == -3);
     CHECK(play_offsets::value(play_offsets::video) == 64);
-    play_offsets::set({});
+    start_at(0, 0);
     CHECK_FALSE(play_offsets::any_set());
 }

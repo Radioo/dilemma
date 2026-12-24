@@ -117,8 +117,8 @@ set(x86_sources
     src/features/offset_rows.cpp
     src/features/pin_digits.cpp
     src/features/play_offsets.cpp
-    src/features/profile_offsets.cpp
     src/features/preview_player.cpp
+    src/features/profile_settings.cpp
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp

@@ -11,9 +11,9 @@ inline constexpr std::size_t audio = 0;
 inline constexpr std::size_t video = 1;
 inline constexpr std::size_t settings = 2;
 inline constexpr std::size_t keys = 12;
+inline constexpr int limit_ms = 64;
 
 using Keypad = std::array<std::uint8_t, keys>;
-using Values = std::array<int, settings>;
 
 struct Moment {
     bool matching = false;
@@ -23,7 +23,7 @@ struct Moment {
 };
 
 void follow(const Moment& moment);
-void set(const Values& values);
+void set(std::size_t setting, int value);
 void read_keypad(const Keypad& held, bool editing, bool audio_editable);
 [[nodiscard]] int value(std::size_t setting);
 [[nodiscard]] bool any_set();
