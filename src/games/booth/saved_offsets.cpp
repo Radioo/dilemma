@@ -4,6 +4,8 @@
 #include "games/booth/game_layout.h"
 #include "hook/game_module.h"
 
+#include <cstdint>
+
 namespace dilemma::booth::saved_offsets {
 
 namespace {
@@ -14,7 +16,7 @@ constexpr CodeSite game_load_receiver{0x89160, {0x83, 0xEC, 0x10, 0xA1, 0x00}};
 safetyhook::InlineHook g_save_hook;
 safetyhook::InlineHook g_load_hook;
 
-char __cdecl hooked_game_save_sender(int call, int request)
+char __cdecl hooked_game_save_sender(int call, std::uintptr_t request)
 {
     const char built = g_save_hook.ccall<char>(call, request);
     if (built != 0) {
@@ -23,7 +25,7 @@ char __cdecl hooked_game_save_sender(int call, int request)
     return built;
 }
 
-char __cdecl hooked_game_load_receiver(int call, int response)
+char __cdecl hooked_game_load_receiver(int call, std::uintptr_t response)
 {
     const char parsed = g_load_hook.ccall<char>(call, response);
     profile_settings::read(

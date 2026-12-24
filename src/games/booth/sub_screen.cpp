@@ -1,5 +1,6 @@
 #include "games/booth/sub_screen.h"
 
+#include "features/fast_slow_options.h"
 #include "features/keypad_taps.h"
 #include "features/lane_speed_choice.h"
 #include "features/pin_box.h"
@@ -78,10 +79,10 @@ dilemma::sub_screen::Songs dress_and_list_songs(
 
 constexpr sub_screen_link::Layout link_sites{
     .display{.device_wanted{0x13A6, {0xA1, 0xE8, 0x83, 0x10, 0x10}},
-        .direct3d{0x1083E8},
+        .direct3d = sub_screen_link::held_in_global<IDirect3D9*, 0x1083E8>,
         .create_window_import = 0xC2274,
         .scene_drawn{0x1E71, {0xA1, 0xEC, 0x83, 0x10, 0x10}},
-        .device{0x1083EC},
+        .device = sub_screen_link::held_in_global<IDirect3DDevice9*, 0x1083EC>,
         .present{0x1EFA, {0x6A, 0x00, 0x6A, 0x00, 0x6A}},
         .after_present = 0x1F05},
     .game_update{0x1D60, {0x51, 0x57, 0xE8, 0x99, 0xA8}},
@@ -89,8 +90,11 @@ constexpr sub_screen_link::Layout link_sites{
     .sounds{system_sounds},
     .settings{.headphones_plugged_in = headphones::plugged_in,
         .headphone_level = headphones::level,
+        .loudest_headphones = 7,
         .set_headphone_level = headphones::set_level,
-        .sound_offset_works = audio::song_locked},
+        .offsets = sub_screen_settings::own_offsets(audio::song_locked),
+        .lane_speed_tenths{.get = lane_speed_choice::tenths, .set = lane_speed_choice::set_tenths},
+        .judgement_place{.get = fast_slow_options::place_choice, .set = fast_slow_options::choose_place}},
     .jump_to_song = song_wheel::jump_to_song,
     .song_choice = song_wheel::song_choice,
     .pictures{.panel_tint = dilemma::sub_screen::SheetTint::blue,

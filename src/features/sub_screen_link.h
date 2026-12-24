@@ -7,6 +7,8 @@
 #include "sub_screen/image_file.h"
 #include "sub_screen/search_page.h"
 
+#include <safetyhook.hpp>
+
 #include <windows.h>
 
 #include <d3d9.h>
@@ -32,12 +34,17 @@ struct GamePictures {
         = nullptr;
 };
 
+template <typename T, std::uintptr_t Rva> T held_in_global(const safetyhook::Context&)
+{
+    return game::Global<T>{Rva}.get();
+}
+
 struct DisplaySites {
     CodeSite device_wanted{};
-    game::Global<IDirect3D9*> direct3d{};
+    IDirect3D9* (*direct3d)(const safetyhook::Context& ctx) = nullptr;
     std::uintptr_t create_window_import = 0;
     CodeSite scene_drawn{};
-    game::Global<IDirect3DDevice9*> device{};
+    IDirect3DDevice9* (*device)(const safetyhook::Context& ctx) = nullptr;
     CodeSite present{};
     std::uintptr_t after_present = 0;
 };

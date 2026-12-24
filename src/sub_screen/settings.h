@@ -3,14 +3,21 @@
 #include "sub_screen/request.h"
 
 #include <array>
+#include <cstdint>
 
 namespace dilemma::sub_screen {
+
+enum class OffsetUnit : std::uint8_t {
+    millisecond,
+    step
+};
 
 struct SettingState {
     int value = 0;
     int least = 0;
     int most = 0;
     bool available = true;
+    OffsetUnit unit = OffsetUnit::millisecond;
 
     bool operator==(const SettingState&) const = default;
 };

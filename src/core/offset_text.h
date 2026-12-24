@@ -16,7 +16,8 @@ struct Glyph {
     int digit = 0;
 };
 
-inline constexpr std::size_t most_glyphs = 3;
+inline constexpr std::size_t most_glyphs = 4;
+inline constexpr std::size_t offset_glyphs = 3;
 
 struct Text {
     std::array<Glyph, most_glyphs> glyphs{};

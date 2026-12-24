@@ -13,12 +13,12 @@ namespace profile_settings = dilemma::profile_settings;
 
 namespace {
 
-int __cdecl found_node(int, int, const char*)
+std::uintptr_t __cdecl found_node(std::uintptr_t, std::uintptr_t, const char*)
 {
     return 1;
 }
 
-int __cdecl stored_offsets(int, int, const char* path, int, void* destination, int)
+int __cdecl stored_offsets(std::uintptr_t, std::uintptr_t, const char* path, int, void* destination, int)
 {
     const std::int8_t value = std::string_view{path} == "audio_offset" ? 5 : -7;
     dilemma::write(dilemma::address_of(destination), value);

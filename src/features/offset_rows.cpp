@@ -24,7 +24,7 @@ constexpr offset_text::Font moji_font{.digits
     .minus = "moji_minus"};
 constexpr int label_cells = 5;
 constexpr int ones_cell = label_cells + 3;
-constexpr int first_value_cell = ones_cell + 1 - static_cast<int>(offset_text::most_glyphs);
+constexpr int first_value_cell = ones_cell + 1 - static_cast<int>(offset_text::offset_glyphs);
 
 float row_width(const Layout& layout)
 {

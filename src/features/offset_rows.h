@@ -23,7 +23,7 @@ struct Layout {
 
 struct RowClips {
     int row = 0;
-    std::array<int, offset_text::most_glyphs> glyphs{};
+    std::array<int, offset_text::offset_glyphs> glyphs{};
     std::optional<int> shown;
 };
 

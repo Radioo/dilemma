@@ -36,6 +36,18 @@ void choose(const Choices& choices)
         .swapped = choices.swapped != 0 ? 1 : 0};
 }
 
+int place_choice()
+{
+    return g_choices.place;
+}
+
+void choose_place(int place)
+{
+    Choices choices = g_choices;
+    choices.place = place;
+    choose(choices);
+}
+
 Place place()
 {
     return places[static_cast<std::size_t>(g_choices.place)];

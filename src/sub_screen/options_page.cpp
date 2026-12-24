@@ -94,16 +94,17 @@ constexpr int updates_until_trusted = updates_per_second / 4;
 constexpr afp_math::Channels pink_tint{1.0F, 0.0F, 0.5F, 1.0F};
 constexpr afp_math::Channels blue_tint{0.0F, 0.5F, 1.0F, 1.0F};
 
-std::wstring words_of(Setting setting, int value)
+std::wstring words_of(Setting setting, const SettingState& state)
 {
-    return setting == Setting::lane_speed ? tenths(value) : signed_milliseconds(value);
+    return setting == Setting::lane_speed ? tenths(state.value) : signed_offset(state.value, state.unit);
 }
 
 }
 
-std::wstring signed_milliseconds(int value)
+std::wstring signed_offset(int value, OffsetUnit unit)
 {
-    return value > 0 ? std::format(L"+{}ms", value) : std::format(L"{}ms", value);
+    const wchar_t* const sign = value > 0 ? L"+" : L"";
+    return std::format(L"{}{}{}", sign, value, unit == OffsetUnit::millisecond ? L"ms" : L"");
 }
 
 std::wstring tenths(int value)
@@ -302,7 +303,7 @@ void OptionsPage::draw(DrawList& list, TextSource& texts)
     m_layer.draw(list);
     for (const SettingSlider& slider : m_sliders) {
         const Setting setting = slider.plan().setting;
-        draw_number(list, texts, slider.number_path(), words_of(setting, m_shown[setting].value));
+        draw_number(list, texts, slider.number_path(), words_of(setting, m_shown[setting]));
     }
     draw_number(list, texts, headphone_number, std::to_wstring(m_shown[Setting::headphones].value));
 }

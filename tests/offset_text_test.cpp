@@ -39,6 +39,8 @@ TEST_CASE("An offset is written as a sign and its digits, and zero as a bare 0")
         {-12, "-12"},
         {64, "+64"},
         {-64, "-64"},
+        {100, "+100"},
+        {-133, "-133"},
     }));
     CHECK(spelled(value) == expected);
 }

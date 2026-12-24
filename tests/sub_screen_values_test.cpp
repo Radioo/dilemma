@@ -1,5 +1,6 @@
 #include "core/lane_speed.h"
 #include "core/sighting.h"
+#include "sub_screen/options_page.h"
 #include "sub_screen/picture.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -28,6 +29,29 @@ TEST_CASE("a lane speed survives the way to the game's sixteenths and back", "[l
 }
 
 namespace sub_screen {
+
+TEST_CASE("an offset shows milliseconds only in the games whose offsets are milliseconds", "[settings]")
+{
+    CHECK(signed_offset(12, OffsetUnit::millisecond) == L"+12ms");
+    CHECK(signed_offset(-3, OffsetUnit::step) == L"-3");
+    CHECK(signed_offset(3, OffsetUnit::step) == L"+3");
+    CHECK(signed_offset(0, OffsetUnit::step) == L"0");
+}
+
+TEST_CASE("a picture loses its outermost pixels and keeps every other pixel in place", "[picture]")
+{
+    const Corners image{
+        {{0.0F, 0.0F, 0.5F, 0.0F}, {8.0F, 0.0F, 1.0F, 0.0F}, {0.0F, 4.0F, 0.5F, 0.25F}, {8.0F, 4.0F, 1.0F, 0.25F}}};
+    const Corners inner = without_edge_pixels(image);
+    CHECK(inner.front().x == 1.0F);
+    CHECK(inner.front().y == 1.0F);
+    CHECK(inner.front().u == 0.5625F);
+    CHECK(inner.front().v == 0.0625F);
+    CHECK(inner.back().x == 7.0F);
+    CHECK(inner.back().y == 3.0F);
+    CHECK(inner.back().u == 0.9375F);
+    CHECK(inner.back().v == 0.1875F);
+}
 
 namespace {
 

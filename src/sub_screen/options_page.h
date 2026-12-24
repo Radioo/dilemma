@@ -51,7 +51,7 @@ private:
     SlideCue m_slide_cue;
 };
 
-[[nodiscard]] std::wstring signed_milliseconds(int value);
+[[nodiscard]] std::wstring signed_offset(int value, OffsetUnit unit);
 [[nodiscard]] std::wstring tenths(int value);
 
 }

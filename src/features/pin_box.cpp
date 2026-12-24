@@ -1,9 +1,8 @@
 #include "features/pin_box.h"
 
 #include "core/sighting.h"
-#include "hook/game_module.h"
 
-#include <cstdint>
+#include <utility>
 
 namespace dilemma::pin_box {
 
@@ -12,27 +11,20 @@ namespace {
 constexpr Field<std::uint32_t> digit_count{0x0C};
 constexpr std::uint32_t pin_length = 4;
 
-safetyhook::MidHook g_update_hook;
 Sighting g_seen;
 bool g_erase_wanted = false;
 
-void on_update(safetyhook::Context& ctx)
+}
+
+std::optional<std::uint32_t> digits_after_erasing(std::uintptr_t open_box)
 {
     g_seen.see();
-    const std::uint32_t count = digit_count.get(ctx.esi);
-    if (g_erase_wanted && count > 0 && count < pin_length) {
-        digit_count.set(ctx.esi, count - 1);
-        ctx.ebp = count - 1;
+    const std::uint32_t count = digit_count.get(open_box);
+    if (!std::exchange(g_erase_wanted, false) || count == 0 || count >= pin_length) {
+        return std::nullopt;
     }
-    g_erase_wanted = false;
-}
-
-}
-
-bool install(const CodeSite& open_box_update)
-{
-    g_update_hook = game::mid_hook_at(open_box_update, on_update);
-    return static_cast<bool>(g_update_hook);
+    digit_count.set(open_box, count - 1);
+    return count - 1;
 }
 
 void count_update()

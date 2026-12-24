@@ -49,7 +49,7 @@ std::optional<std::int32_t> chosen_lobby(std::uintptr_t music_select)
     const std::optional<std::size_t> target = next_lobby(music_select);
     if (!target) {
         game_log::write("lobbies: no song has a lobby");
-        system_sound::play(system_sounds, &system_sound::Layout::wrong_pin);
+        system_sound::play(system_sounds, &system_sound::Layout::refused);
         return std::nullopt;
     }
     game_log::write(std::format("lobbies: jump to position {}", *target));

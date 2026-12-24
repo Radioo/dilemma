@@ -28,4 +28,14 @@ void read_keypad(const Keypad& held, bool editing, bool audio_editable);
 [[nodiscard]] int value(std::size_t setting);
 [[nodiscard]] bool any_set();
 
+template <std::size_t Setting> [[nodiscard]] int value_of()
+{
+    return value(Setting);
+}
+
+template <std::size_t Setting> void set_value(int value)
+{
+    set(Setting, value);
+}
+
 }

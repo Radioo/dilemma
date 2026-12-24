@@ -141,7 +141,7 @@ void go_to_song(safetyhook::Context& ctx, std::uint32_t song)
     }
     if (!open_all_songs_tab(ctx, song)) {
         game_log::write(std::format("songs: song {} is not on the music select", song));
-        system_sound::play(system_sounds, &system_sound::Layout::wrong_pin);
+        system_sound::play(system_sounds, &system_sound::Layout::refused);
     }
 }
 

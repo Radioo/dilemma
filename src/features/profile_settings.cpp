@@ -13,9 +13,11 @@ namespace dilemma::profile_settings {
 
 namespace {
 
-using NodeCreateFn = int(__cdecl*)(int property, int parent, int type, const char* name, ...);
-using SearchFn = int(__cdecl*)(int property, int node, const char* path);
-using NodeReferFn = int(__cdecl*)(int property, int node, const char* path, int type, void* destination, int size);
+using NodeCreateFn
+    = std::uintptr_t(__cdecl*)(std::uintptr_t property, std::uintptr_t parent, int type, const char* name, ...);
+using SearchFn = std::uintptr_t(__cdecl*)(std::uintptr_t property, std::uintptr_t node, const char* path);
+using NodeReferFn = int(__cdecl*)(
+    std::uintptr_t property, std::uintptr_t node, const char* path, int type, void* destination, int size);
 
 constexpr std::size_t setting_count = 6;
 constexpr const char* node_name = "dilemma";
@@ -27,16 +29,6 @@ struct Saved {
     std::atomic<int> current;
     std::atomic<int> loaded;
 };
-
-template <std::size_t Setting> int offset()
-{
-    return play_offsets::value(Setting);
-}
-
-template <std::size_t Setting> void set_offset(int value)
-{
-    play_offsets::set(Setting, value);
-}
 
 template <int fast_slow_options::Choices::* Choice> int choice()
 {
@@ -51,8 +43,8 @@ template <int fast_slow_options::Choices::* Choice> void set_choice(int value)
 }
 
 std::array<Saved, setting_count> g_saved{{
-    {"audio_offset", offset<play_offsets::audio>, set_offset<play_offsets::audio>},
-    {"video_offset", offset<play_offsets::video>, set_offset<play_offsets::video>},
+    {"audio_offset", play_offsets::value_of<play_offsets::audio>, play_offsets::set_value<play_offsets::audio>},
+    {"video_offset", play_offsets::value_of<play_offsets::video>, play_offsets::set_value<play_offsets::video>},
     {"fast_slow_place", choice<&fast_slow_options::Choices::place>, set_choice<&fast_slow_options::Choices::place>},
     {"fast_slow_words", choice<&fast_slow_options::Choices::words>, set_choice<&fast_slow_options::Choices::words>},
     {"fast_slow_ms", choice<&fast_slow_options::Choices::milliseconds>,
@@ -80,10 +72,10 @@ void load()
 
 }
 
-void append(std::uintptr_t node_create, int request)
+void append(std::uintptr_t node_create, std::uintptr_t request)
 {
     const auto create = function_at<NodeCreateFn>(node_create);
-    const int node = create(0, request, property_type::node, node_name);
+    const std::uintptr_t node = create(0, request, property_type::node, node_name);
     if (node == 0) {
         return;
     }
@@ -92,9 +84,9 @@ void append(std::uintptr_t node_create, int request)
     }
 }
 
-void read(std::uintptr_t search, std::uintptr_t node_refer, int response)
+void read(std::uintptr_t search, std::uintptr_t node_refer, std::uintptr_t response)
 {
-    const int node = function_at<SearchFn>(search)(0, response, node_name);
+    const std::uintptr_t node = function_at<SearchFn>(search)(0, response, node_name);
     const auto refer = function_at<NodeReferFn>(node_refer);
     for (Saved& saved : g_saved) {
         std::int8_t value = 0;

@@ -23,10 +23,13 @@ Text of(int value)
         add(text, {.mark = value > 0 ? Mark::plus : Mark::minus, .digit = 0});
     }
     const int size = std::abs(value);
-    if (size >= units::decimal_base) {
-        add(text, {.mark = Mark::digit, .digit = size / units::decimal_base});
+    int place = 1;
+    while (size / place >= units::decimal_base) {
+        place *= units::decimal_base;
     }
-    add(text, {.mark = Mark::digit, .digit = size % units::decimal_base});
+    for (; place > 0; place /= units::decimal_base) {
+        add(text, {.mark = Mark::digit, .digit = size / place % units::decimal_base});
+    }
     return text;
 }
 

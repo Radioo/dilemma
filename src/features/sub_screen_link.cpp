@@ -6,6 +6,7 @@
 #include "features/profile_settings.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
+#include "hook/stack_values.h"
 #include "sub_screen/display.h"
 #include "sub_screen/panel_files.h"
 #include "sub_screen/panel_loader.h"
@@ -158,20 +159,20 @@ void on_game_update(safetyhook::Context&)
     update_panel(layout, scene);
 }
 
-void on_device_wanted(safetyhook::Context&)
+void on_device_wanted(safetyhook::Context& ctx)
 {
     const DisplaySites& sites = g_layout.display;
     sub_screen::share_next_device(
-        sites.direct3d.get(), read<sub_screen::CreateWindowFn>(game::address(sites.create_window_import)));
+        sites.direct3d(ctx), read<sub_screen::CreateWindowFn>(game::address(sites.create_window_import)));
 }
 
-void on_scene_drawn(safetyhook::Context&)
+void on_scene_drawn(safetyhook::Context& ctx)
 {
     if (g_stopped) {
         return;
     }
     try {
-        IDirect3DDevice9* const device = g_layout.display.device.get();
+        IDirect3DDevice9* const device = g_layout.display.device(ctx);
         if (std::unique_ptr<sub_screen::Display> display = sub_screen::open_display(device)) {
             g_session = std::make_unique<sub_screen::Session>(device, std::move(display), g_loader);
         }
@@ -187,7 +188,7 @@ void on_present(safetyhook::Context& ctx)
 {
     if (g_session) {
         g_session->present();
-        ctx.eip = game::address(g_layout.display.after_present);
+        game::continue_at(ctx, game::address(g_layout.display.after_present));
     }
 }
 

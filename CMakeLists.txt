@@ -94,6 +94,15 @@ set(shared_sources
     src/features/release_check.cpp
     src/features/release_screen.cpp
     src/features/letter_pictures.cpp
+    src/features/fast_slow_options.cpp
+    src/features/keypad_taps.cpp
+    src/features/menu_countdown.cpp
+    src/features/near_timing.cpp
+    src/features/pin_box.cpp
+    src/features/play_offsets.cpp
+    src/features/profile_settings.cpp
+    src/features/sub_screen_link.cpp
+    src/features/sub_screen_settings.cpp
     src/hook/avs_files.cpp
     src/hook/build.cpp
     src/hook/display_scan.cpp
@@ -144,6 +153,7 @@ set(shared_sources
     src/sub_screen/setting_menu.cpp
     src/sub_screen/setting_slider.cpp
     src/sub_screen/song.cpp
+    src/sub_screen/song_records.cpp
     src/sub_screen/song_search.cpp
     src/sub_screen/sub_screen.cpp
     src/sub_screen/strip.cpp
@@ -166,26 +176,18 @@ set(x86_sources
     src/features/amp_volume.cpp
     src/features/asio_device.cpp
     src/features/fast_slow_indicator.cpp
-    src/features/fast_slow_options.cpp
     src/features/input_hold.cpp
-    src/features/keypad_taps.cpp
     src/features/lane_speed_choice.cpp
-    src/features/menu_countdown.cpp
-    src/features/pin_box.cpp
-    src/features/sub_screen_link.cpp
-    src/features/sub_screen_settings.cpp
-    src/features/system_sound.cpp
+    src/features/pin_box_x86.cpp
+    src/features/system_sound_x86.cpp
     src/features/knob_queries_x86.cpp
     src/features/laser_places.cpp
     src/features/light_patterns.cpp
     src/features/machine_hold.cpp
-    src/features/near_timing.cpp
     src/features/network_pump.cpp
     src/features/offset_rows.cpp
     src/features/pin_digits.cpp
-    src/features/play_offsets.cpp
     src/features/preview_player.cpp
-    src/features/profile_settings.cpp
     src/features/resumed_tasks.cpp
     src/features/scene_phases.cpp
     src/features/switch_holds.cpp
@@ -326,6 +328,8 @@ set(x64_sources
     src/features/afp_layer_builds_x64.cpp
     src/features/afp_layer_hooks_x64.cpp
     src/features/knob_queries_x64.cpp
+    src/features/pin_box_x64.cpp
+    src/features/system_sound_x64.cpp
     src/games/installs_x64.cpp
     src/games/vivid_wave/appeal_card_fades.cpp
     src/games/vivid_wave/audio.cpp
@@ -466,6 +470,11 @@ set(test_sources
     tests/slide_cue_test.cpp
     tests/song_position_test.cpp
     tests/list_scroll_test.cpp
+    tests/fast_slow_options_test.cpp
+    tests/near_timing_test.cpp
+    tests/play_offsets_test.cpp
+    tests/play_offsets_follow_test.cpp
+    tests/song_records_test.cpp
     tests/song_search_test.cpp
     tests/sub_screen_values_test.cpp
     tests/typed_words_test.cpp
@@ -499,14 +508,10 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         tests/switch_holds_test.cpp
         tests/step_holds_test.cpp
         tests/task_attaches_test.cpp
-        tests/fast_slow_options_test.cpp
-        tests/near_timing_test.cpp
-        tests/play_offsets_test.cpp
         tests/register_calls_test.cpp
         tests/relocations_test.cpp
         tests/rtti_test.cpp
         tests/resumed_tasks_test.cpp
-        tests/play_offsets_follow_test.cpp
         tests/tick_units_test.cpp
     )
 endif()

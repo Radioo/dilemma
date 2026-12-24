@@ -87,7 +87,7 @@ std::optional<std::uint32_t> chosen_lobby(std::uintptr_t music_select)
     const std::optional<std::uint32_t> song = next_lobby_song(music_select);
     if (!song) {
         game_log::write("lobbies: no song has a lobby");
-        system_sound::play(system_sounds, &system_sound::Layout::wrong_pin);
+        system_sound::play(system_sounds, &system_sound::Layout::refused);
     }
     return song;
 }

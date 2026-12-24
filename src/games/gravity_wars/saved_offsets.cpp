@@ -28,7 +28,7 @@ safetyhook::InlineHook g_save_hook;
 safetyhook::MidHook g_load_parsed_hook;
 safetyhook::InlineHook g_load_receiver_hook;
 
-char __cdecl hooked_game_save_sender(int call, int request)
+char __cdecl hooked_game_save_sender(int call, std::uintptr_t request)
 {
     const char built = g_save_hook.ccall<char>(call, request);
     if (built != 0) {
@@ -37,7 +37,7 @@ char __cdecl hooked_game_save_sender(int call, int request)
     return built;
 }
 
-void read_offsets(int response)
+void read_offsets(std::uintptr_t response)
 {
     profile_settings::read(
         layout::globals::property_search_import->get(), layout::globals::property_node_refer_import->get(), response);
@@ -45,10 +45,10 @@ void read_offsets(int response)
 
 void on_game_load_parsed(safetyhook::Context& ctx)
 {
-    read_offsets(read<int>(ctx.esp + response_on_stack));
+    read_offsets(read<std::uintptr_t>(ctx.esp + response_on_stack));
 }
 
-char __cdecl hooked_game_load_receiver(int call, int response)
+char __cdecl hooked_game_load_receiver(int call, std::uintptr_t response)
 {
     const char parsed = g_load_receiver_hook.ccall<char>(call, response);
     read_offsets(response);

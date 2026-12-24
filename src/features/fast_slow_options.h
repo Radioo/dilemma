@@ -25,6 +25,8 @@ struct Choices {
 
 [[nodiscard]] const Choices& choices();
 void choose(const Choices& choices);
+[[nodiscard]] int place_choice();
+void choose_place(int place);
 
 [[nodiscard]] Place place();
 [[nodiscard]] std::optional<near_timing::Grade> words();
