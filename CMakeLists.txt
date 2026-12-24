@@ -60,6 +60,7 @@ set(shared_sources
     src/core/release_feed.cpp
     src/core/s3v_file.cpp
     src/core/song_folder.cpp
+    src/core/song_files.cpp
     src/core/release_notes.cpp
     src/core/release_page.cpp
     src/core/release_version.cpp
@@ -119,6 +120,7 @@ set(x86_sources
     src/features/status_reads.cpp
     src/features/chart_ticks.cpp
     src/features/demo_end.cpp
+    src/features/known_files.cpp
     src/features/song_tick_clock.cpp
     src/features/step_holds.cpp
     src/features/closed_screens.cpp
@@ -163,6 +165,7 @@ set(x86_sources
     src/games/gravity_wars/counting_draws.cpp
     src/games/gravity_wars/clip_tints.cpp
     src/games/gravity_wars/song_monitor.cpp
+    src/games/gravity_wars/known_files.cpp
     src/games/gravity_wars/letter_pictures.cpp
     src/games/gravity_wars/draw_queues.cpp
     src/games/gravity_wars/drawn_once.cpp
@@ -213,6 +216,7 @@ set(x86_sources
     src/games/infinite_infection/scene_base.cpp
     src/games/infinite_infection/song_end.cpp
     src/games/infinite_infection/song_frame_starts.cpp
+    src/games/infinite_infection/known_files.cpp
     src/games/infinite_infection/letter_pictures.cpp
     src/games/infinite_infection/song_ticks.cpp
     src/games/infinite_infection/stage_loading.cpp
@@ -351,6 +355,7 @@ set(test_sources
     tests/s3v_file_test.cpp
     tests/wait_queue_test.cpp
     tests/song_folder_test.cpp
+    tests/song_files_test.cpp
 )
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     list(APPEND test_sources

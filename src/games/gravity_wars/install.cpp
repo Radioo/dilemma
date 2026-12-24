@@ -9,6 +9,7 @@
 #include "games/gravity_wars/audio.h"
 #include "games/gravity_wars/frame_loop.h"
 #include "games/gravity_wars/hi_speed_limit.h"
+#include "games/gravity_wars/known_files.h"
 #include "games/gravity_wars/letter_pictures.h"
 #include "games/gravity_wars/lobby_jump.h"
 #include "games/gravity_wars/play_offsets.h"
@@ -108,6 +109,13 @@ void install_input()
     }
 }
 
+void install_music_select()
+{
+    if (!known_files::install()) {
+        game_log::write("music select: unknown build, song files are looked up on the game thread");
+    }
+}
+
 void install_offsets()
 {
     if (!play_offsets::install()) {
@@ -135,6 +143,7 @@ void install(Edition edition, const Config& config)
     if (config.audio_backend == AudioBackend::asio) {
         audio::install_asio(config);
     }
+    install_music_select();
     if (!letter_pictures::install()) {
         game_log::write("text: unknown build, new letters are drawn on the game thread");
     }

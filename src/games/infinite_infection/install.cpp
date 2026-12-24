@@ -20,6 +20,7 @@
 #include "games/infinite_infection/hi_speed_limit.h"
 #include "games/infinite_infection/hud_steps.h"
 #include "games/infinite_infection/hud_update.h"
+#include "games/infinite_infection/known_files.h"
 #include "games/infinite_infection/lane_wobble.h"
 #include "games/infinite_infection/laser_scroll.h"
 #include "games/infinite_infection/letter_pictures.h"
@@ -236,6 +237,9 @@ void install(const Config& config)
     }
     if (config.fps) {
         install_frame_rate();
+    }
+    if (!known_files::install()) {
+        game_log::write("music select: unknown build, song files are looked up on the game thread");
     }
     if (!letter_pictures::install()) {
         game_log::write("text: unknown build, new letters are drawn on the game thread");
