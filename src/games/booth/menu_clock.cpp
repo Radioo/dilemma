@@ -31,8 +31,11 @@ constexpr std::array elapsed_updates{
 };
 
 constexpr CodeSite timer_update{0x4EDC0, {0x83, 0xEC, 0x0C, 0x53, 0x55}};
+constexpr CodeSite wrap_check{0x4F026, {0xB8, 0xD3, 0x4D, 0x62, 0x10}};
 constexpr CodeSite remaining_read{0x4F1A0, {0x8B, 0x40, 0x30, 0xC3, 0xCC}};
 constexpr Field<std::uint32_t> remaining{0x30};
+constexpr Field<std::uint32_t> last_seconds{0x3C};
+constexpr Field<std::uint32_t> last_clip_frame{0x40};
 
 using Reader = std::pair<std::uintptr_t, std::uintptr_t>;
 
@@ -41,11 +44,18 @@ struct ClockStep {
     std::uint32_t after;
 };
 
+struct Digits {
+    std::uint32_t seconds;
+    std::uint32_t clip_frame;
+};
+
 safetyhook::InlineHook g_clock_sample_hook;
 std::array<safetyhook::MidHook, elapsed_updates.size()> g_elapsed_update_hooks;
 safetyhook::InlineHook g_timer_update_hook;
+safetyhook::MidHook g_wrap_check_hook;
 safetyhook::MidHook g_remaining_read_hook;
 std::map<std::uintptr_t, ClockStep> g_clock_steps;
+std::map<std::uintptr_t, Digits> g_last_digits;
 std::set<Reader> g_readers_before_step;
 std::uint64_t g_frame_start_update = 0;
 std::uint32_t g_held_remaining = 0;
@@ -76,6 +86,7 @@ void begin_frame_start(std::uint64_t update)
 {
     if (g_frame_start_update != update) {
         g_clock_steps.clear();
+        g_last_digits.clear();
         g_readers_before_step.clear();
         g_frame_start_update = update;
     }
@@ -92,6 +103,20 @@ void __fastcall hooked_timer_update(std::uintptr_t timer, void*)
     const std::uint32_t before = remaining.get(timer);
     g_timer_update_hook.thiscall<void>(timer);
     g_clock_steps[timer] = {before, remaining.get(timer)};
+}
+
+void on_wrap_check(safetyhook::Context& context)
+{
+    const std::uintptr_t timer = context.esi;
+    if (frame_start_now()) {
+        g_last_digits[timer] = {.seconds = last_seconds.get(timer), .clip_frame = last_clip_frame.get(timer)};
+        return;
+    }
+    const auto last = g_last_digits.find(timer);
+    if (last != g_last_digits.end() && g_frame_start_update + 1 == frame_loop::updates()) {
+        last_seconds.set(timer, last->second.seconds);
+        last_clip_frame.set(timer, last->second.clip_frame);
+    }
 }
 
 std::uint32_t remaining_seen(const Reader& reader, std::uint32_t current)
@@ -130,15 +155,17 @@ void on_remaining_read(safetyhook::Context& context)
 
 bool install()
 {
-    if (!game::matches(clock_sample) || !game::matches(timer_update) || !game::matches(remaining_read)
-        || !std::ranges::all_of(
-            elapsed_updates, [](const ElapsedUpdate& entry) { return game::matches(entry.site); })) {
+    if (!game::matches(clock_sample) || !game::matches(timer_update) || !game::matches(wrap_check)
+        || !game::matches(remaining_read) || !std::ranges::all_of(elapsed_updates, [](const ElapsedUpdate& entry) {
+               return game::matches(entry.site);
+           })) {
         return false;
     }
     g_clock_sample_hook = game::inline_hook_at(clock_sample, &hooked_clock_sample);
     g_timer_update_hook = game::inline_hook_at(timer_update, &hooked_timer_update);
+    g_wrap_check_hook = game::mid_hook_at(wrap_check, on_wrap_check);
     g_remaining_read_hook = game::mid_hook_at(remaining_read, on_remaining_read);
-    bool installed = g_clock_sample_hook && g_timer_update_hook && g_remaining_read_hook;
+    bool installed = g_clock_sample_hook && g_timer_update_hook && g_wrap_check_hook && g_remaining_read_hook;
     for (std::size_t index = 0; index < elapsed_updates.size(); ++index) {
         g_elapsed_update_hooks[index] = game::mid_hook_at(elapsed_updates[index].site, elapsed_update_handlers[index]);
         installed = installed && g_elapsed_update_hooks[index];
