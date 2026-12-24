@@ -97,6 +97,14 @@ set(shared_sources
     src/hook/game_log.cpp
     src/hook/game_module.cpp
     src/hook/qpc_wait.cpp
+    src/sub_screen/byte_view.cpp
+    src/sub_screen/file_bytes.cpp
+    src/sub_screen/ifs_package.cpp
+    src/sub_screen/kbin.cpp
+    src/sub_screen/lz77.cpp
+    src/sub_screen/mesh_shape.cpp
+    src/sub_screen/texture_package.cpp
+    src/sub_screen/texture_sheet.cpp
 )
 set(x86_sources
     src/core/rtti.cpp
@@ -298,7 +306,7 @@ add_dependencies(dilemma_core dilemma_version)
 target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
-target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm
+target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm bcrypt
                                            md4c::md4c nlohmann_json::nlohmann_json
                                            unordered_dense::unordered_dense)
 
