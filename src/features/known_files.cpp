@@ -38,15 +38,10 @@ Remembered<std::string, Missing> g_missing;
 Lstat g_lstat = nullptr;
 std::uintptr_t g_looked_up = 0;
 
-std::string on_disk(std::string_view path)
-{
-    return std::format(".{}", path);
-}
-
 void remember_files_in(std::string_view folder)
 {
     std::error_code failed;
-    for (std::filesystem::directory_iterator file(on_disk(folder), failed), end; !failed && file != end;
+    for (std::filesystem::directory_iterator file(avs::on_disk(folder), failed), end; !failed && file != end;
         file.increment(failed)) {
         g_files.insert(std::format("{}/{}", folder, file->path().filename().string()));
     }
@@ -102,7 +97,7 @@ std::vector<std::string> starting_with(std::string_view prefix)
 
 void bring_into_file_cache(const std::string& path)
 {
-    std::ifstream file(on_disk(path), std::ios::binary);
+    std::ifstream file(avs::on_disk(path), std::ios::binary);
     std::vector<char> part(read_at_once);
     while (file.read(part.data(), static_cast<std::streamsize>(part.size()))) {
     }

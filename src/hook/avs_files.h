@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dilemma::avs {
@@ -23,6 +24,7 @@ inline constexpr std::size_t status_buffer_size = 40;
 inline constexpr std::uint32_t worker_stack_size = 0x40000;
 inline constexpr std::uint32_t loader_priority = 2;
 
+[[nodiscard]] std::string on_disk(std::string_view path);
 [[nodiscard]] std::vector<std::byte> read_file(const FileCalls& calls, const std::string& path);
 
 }

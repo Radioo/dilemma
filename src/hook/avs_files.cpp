@@ -3,6 +3,7 @@
 #include "core/memory.h"
 
 #include <array>
+#include <format>
 #include <utility>
 
 namespace dilemma::avs {
@@ -13,6 +14,11 @@ constexpr int open_for_reading = 1;
 constexpr int default_permissions = 0644;
 constexpr Field<std::size_t> file_size{28};
 
+}
+
+std::string on_disk(std::string_view path)
+{
+    return std::format(".{}", path);
 }
 
 std::vector<std::byte> read_file(const FileCalls& calls, const std::string& path)

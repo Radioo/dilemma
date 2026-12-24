@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -79,11 +80,17 @@ std::vector<std::string> song_folders()
     return folders;
 }
 
+void open_outside_avs(const std::string& path)
+{
+    const std::ifstream file(dilemma::avs::on_disk(path), std::ios::binary);
+}
+
 void look_up_library()
 {
     const std::vector<std::string> folders = song_folders();
     for (const std::string& folder : folders) {
         for (const std::string& file : song_folder::menu_files(library, folder)) {
+            open_outside_avs(file);
             look_up(file.c_str());
         }
     }
