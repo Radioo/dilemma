@@ -359,10 +359,20 @@ set(x64_sources
     src/games/vivid_wave/sprite_points.cpp
     src/games/vivid_wave/halfway_placements.cpp
     src/games/vivid_wave/hi_speed_limit.cpp
+    src/games/vivid_wave/headphones.cpp
     src/games/vivid_wave/hud_glyphs.cpp
     src/games/vivid_wave/judgement_display.cpp
+    src/games/vivid_wave/lane_speed.cpp
+    src/games/vivid_wave/menu_countdown.cpp
     src/games/vivid_wave/player_settings.cpp
     src/games/vivid_wave/saved_settings.cpp
+    src/games/vivid_wave/song_catalog.cpp
+    src/games/vivid_wave/song_play.cpp
+    src/games/vivid_wave/song_wheel.cpp
+    src/games/vivid_wave/sub_screen.cpp
+    src/games/vivid_wave/sub_screen_art.cpp
+    src/games/vivid_wave/sub_screen_theme.cpp
+    src/games/vivid_wave/timing_offsets.cpp
     src/games/vivid_wave/install.cpp
     src/games/vivid_wave/known_song_files.cpp
     src/games/vivid_wave/lane_halfway.cpp

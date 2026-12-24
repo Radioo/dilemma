@@ -17,7 +17,7 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
 | `audio` | `asio_device` | empty | ASIO driver name, as listed under `HKLM\SOFTWARE\ASIO`; empty takes the first one |
 | `audio` | `asio_outputs` | `2` | with ASIO, `8` also plays on separate woofer and headphone outputs |
 | `audio` | `offset_ms` | `0` | with ASIO, plays the music this many ms later (negative is earlier) |
-| `sub_screen` | `enabled` | `0` | BOOTH and -infinite infection-: `1` opens a sub screen on a second monitor |
+| `sub_screen` | `enabled` | `0` | BOOTH, -infinite infection-, GRAVITY WARS, HEAVENLY HAVEN and VIVID WAVE: `1` opens a sub screen on a second monitor |
 
 ## What dilemma changes in the game
 
@@ -61,7 +61,7 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
 
 - On music select, BT-D moves the cursor straight to a song that has an online lobby waiting for players.
 
-### Sub screen (`sub_screen.enabled=1`, BOOTH and -infinite infection-)
+### Sub screen (`sub_screen.enabled=1`, BOOTH, -infinite infection-, GRAVITY WARS, HEAVENLY HAVEN and VIVID WAVE)
 
 - A second monitor shows the sub screen of SOUND VOLTEX ∇ in the style of the game. It is made for touch and works with a mouse.
 - On the title it shows the logo. When the game asks for a PIN it opens a number pad, and the button in the top left
@@ -72,9 +72,9 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
   song moves the music select to it. Charts the player has not unlocked are left out.
 - In full screen it uses the second monitor of the graphics card that shows the game. In windowed mode it opens as a second
   window.
-- The pictures come from the two games' own files, so the folder of a SOUND VOLTEX ∇ install has to sit next to the
+- The pictures come from the files of both games, so the folder of a SOUND VOLTEX ∇ install has to sit next to the
   game's folder. dilemma finds it by itself. Without it the sub screen stays closed and the log says so.
-- The game needs a `spice.exe` that gives it 4 GB of memory: the one in spice2x's `extras\largeaddressaware` folder. With
+- Except for VIVID WAVE, the game needs a `spice.exe` that gives it 4 GB of memory: the one in spice2x's `extras\largeaddressaware` folder. With
   the other one the sub screen stays closed.
 
 ### Audio and video offsets

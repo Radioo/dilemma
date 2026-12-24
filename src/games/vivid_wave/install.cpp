@@ -16,6 +16,7 @@
 #include "games/vivid_wave/saved_settings.h"
 #include "games/vivid_wave/second_update.h"
 #include "games/vivid_wave/song_previews.h"
+#include "games/vivid_wave/sub_screen.h"
 #include "games/vivid_wave/text_atlas.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
@@ -50,6 +51,7 @@ constexpr release_screen::Layout release_screen_sites{
 };
 
 constexpr int frames_per_game_frame = 2;
+constexpr int frames_per_full_rate_update = 1;
 constexpr knob_input::Sites knob_input_sites{
     .poll_slot{0x739BF0, 0x617760},
     .knob_delta{0x619080, {0x48, 0x83, 0xEC, 0x28, 0x83}},
@@ -112,6 +114,11 @@ void install_judgement_display()
     }
 }
 
+int panel_frames_per_update()
+{
+    return frame_loop::updates() != 0 ? frames_per_full_rate_update : frames_per_game_frame;
+}
+
 }
 
 void install(const Config& config)
@@ -132,6 +139,9 @@ void install(const Config& config)
     install_judgement_display();
     if (config.fps) {
         install_frame_rate();
+    }
+    if (config.sub_screen && !sub_screen::install(panel_frames_per_update)) {
+        game_log::write("sub screen: unknown build, not shown");
     }
 }
 

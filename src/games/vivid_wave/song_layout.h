@@ -23,6 +23,7 @@ inline constexpr Field<std::int32_t> updates{0x23C};
 
 namespace work {
 
+inline constexpr Field<double> hi_speed{0x1E8};
 inline constexpr Field<std::uint8_t> playing{0x1F0};
 inline constexpr Field<std::int32_t> judgement{0x1F8};
 inline constexpr Field<std::int32_t> judged_kind{0x1FC};
@@ -30,6 +31,13 @@ inline constexpr Field<std::int32_t> previous_tick{0x200};
 inline constexpr Field<std::int32_t> tick{0x204};
 inline constexpr Field<std::int64_t> turned_angle{0x2B0};
 inline constexpr std::uintptr_t tilt = 0x2F0;
+
+}
+
+namespace hud {
+
+inline constexpr Field<std::int32_t> picture_offset{0x954};
+inline constexpr Field<std::int32_t> sound_offset{0x98C};
 
 }
 
