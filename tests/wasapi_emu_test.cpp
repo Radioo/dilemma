@@ -18,7 +18,7 @@ namespace wasapi_emu = dilemma::wasapi_emu;
 
 namespace {
 
-constexpr UINT32 block_frames = 441;
+constexpr UINT32 block_frames = 22050;
 constexpr WORD channels = 6;
 constexpr std::int32_t half_scale = 1 << 30;
 constexpr DWORD longest_wait_ms = 1000;
@@ -56,7 +56,7 @@ std::int64_t qpc_of_two_blocks()
 {
     LARGE_INTEGER frequency;
     QueryPerformanceFrequency(&frequency);
-    return frequency.QuadPart / 50;
+    return frequency.QuadPart;
 }
 
 class Game {
