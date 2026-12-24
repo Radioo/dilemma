@@ -4,6 +4,8 @@
 
 #include <windows.h>
 
+#include <psapi.h>
+
 #include <cstddef>
 #include <cstring>
 
@@ -132,6 +134,14 @@ void replace_import(std::uintptr_t slot, const void* replacement)
     VirtualProtect(pointer_at(slot), sizeof(replacement), PAGE_READWRITE, &protect);
     write(slot, replacement);
     VirtualProtect(pointer_at(slot), sizeof(replacement), protect, &protect);
+}
+
+void load_all_pages(HMODULE module)
+{
+    MODULEINFO info{};
+    GetModuleInformation(GetCurrentProcess(), module, &info, sizeof(info));
+    WIN32_MEMORY_RANGE_ENTRY pages{.VirtualAddress = info.lpBaseOfDll, .NumberOfBytes = info.SizeOfImage};
+    PrefetchVirtualMemory(GetCurrentProcess(), 1, &pages, 0);
 }
 
 }

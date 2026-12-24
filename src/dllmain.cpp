@@ -32,6 +32,7 @@ void install(HMODULE self, HMODULE game_module)
     if (!build) {
         return;
     }
+    game::load_all_pages(self);
     game::attach(soundvoltex);
     install_build(*build, load_config(ini));
 }

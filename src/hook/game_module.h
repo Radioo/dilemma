@@ -52,6 +52,7 @@ bool replace_pointer(const PointerSite& site, const void* destination);
 bool redirect_call(const CodeSite& site, const void* destination);
 bool patch_code(const CodeSite& site, std::span<const std::uint8_t> replacement);
 void replace_import(std::uintptr_t slot, const void* replacement);
+void load_all_pages(HMODULE module);
 
 template <typename Fn>
     requires std::is_function_v<Fn>
