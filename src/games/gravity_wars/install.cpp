@@ -19,6 +19,7 @@
 #include "games/gravity_wars/second_update.h"
 #include "games/gravity_wars/sites.h"
 #include "games/gravity_wars/song_previews.h"
+#include "games/gravity_wars/sub_screen.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -33,6 +34,7 @@ namespace {
 
 constexpr PerEdition<std::uintptr_t> log_body_misc_import{.gravity_wars = 0x269840, .heavenly_haven = 0x2D2854};
 constexpr int frames_per_game_frame = 2;
+constexpr int frames_per_full_rate_update = 1;
 
 constexpr PerEdition<CodeSite> print_colored{
     .gravity_wars{0x1A2B90, {0x81, 0xEC, 0x0C, 0x02, 0x00}},
@@ -139,6 +141,18 @@ void install_offsets()
     }
 }
 
+int panel_frames_per_update()
+{
+    return frame_loop::updates() != 0 ? frames_per_full_rate_update : frames_per_game_frame;
+}
+
+void install_sub_screen()
+{
+    if (!sub_screen::install(panel_frames_per_update)) {
+        game_log::write("sub screen: unknown build, not shown");
+    }
+}
+
 }
 
 void install(Edition edition, const Config& config)
@@ -163,6 +177,9 @@ void install(Edition edition, const Config& config)
     install_input();
     if (config.fps) {
         install_frame_rate();
+    }
+    if (config.sub_screen) {
+        install_sub_screen();
     }
 }
 

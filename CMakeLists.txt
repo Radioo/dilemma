@@ -264,6 +264,8 @@ set(x86_sources
     src/games/gravity_wars/frame_loop.cpp
     src/games/gravity_wars/halfway_placements.cpp
     src/games/gravity_wars/game_timing.cpp
+    src/games/gravity_wars/headphones.cpp
+    src/games/gravity_wars/heavenly_sub_screen_theme.cpp
     src/games/gravity_wars/hi_speed_limit.cpp
     src/games/gravity_wars/hud_glyphs.cpp
     src/games/gravity_wars/information_rows.cpp
@@ -275,6 +277,8 @@ set(x86_sources
     src/games/gravity_wars/lobby_jump.cpp
     src/games/gravity_wars/lane_halfway.cpp
     src/games/gravity_wars/lane_places.cpp
+    src/games/gravity_wars/lane_speed.cpp
+    src/games/gravity_wars/menu_countdown.cpp
     src/games/gravity_wars/menu_motion.cpp
     src/games/gravity_wars/menu_motions.cpp
     src/games/gravity_wars/menu_replay_holds.cpp
@@ -286,6 +290,11 @@ set(x86_sources
     src/games/gravity_wars/second_poll.cpp
     src/games/gravity_wars/second_song_update.cpp
     src/games/gravity_wars/second_update.cpp
+    src/games/gravity_wars/song_catalog.cpp
+    src/games/gravity_wars/song_wheel.cpp
+    src/games/gravity_wars/sub_screen.cpp
+    src/games/gravity_wars/sub_screen_art.cpp
+    src/games/gravity_wars/sub_screen_theme.cpp
     src/games/infinite_infection/afp_objects.cpp
     src/games/infinite_infection/fast_slow.cpp
     src/games/infinite_infection/frame_cues.cpp
