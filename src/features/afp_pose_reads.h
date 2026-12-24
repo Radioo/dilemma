@@ -15,6 +15,7 @@ using UpdateCount = std::uint64_t (*)();
 enum class ClipRegister : std::uint8_t {
     ebp,
     ebx,
+    edi,
 };
 
 struct BoundsCache {

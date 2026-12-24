@@ -23,10 +23,15 @@ struct PlacedObject {
     bool position_locked = false;
 };
 
+struct NextPose {
+    afp_pose::Pose pose;
+    bool placed = false;
+};
+
 [[nodiscard]] std::uint32_t tag_type(std::uintptr_t tag);
 [[nodiscard]] int frame_count(std::uintptr_t tags);
 [[nodiscard]] bool runs_script(const Step& step);
-[[nodiscard]] std::optional<afp_pose::Pose> pose_after(
+[[nodiscard]] std::optional<NextPose> pose_after(
     const Step& step, const PlacedObject& object, const afp_pose::Pose& now);
 [[nodiscard]] afp_pose::Camera camera_after(const Step& step, std::uint16_t camera_id, const afp_pose::Camera& now);
 

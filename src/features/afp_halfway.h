@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace dilemma::afp_halfway {
@@ -18,6 +19,7 @@ struct ObjectLayout {
     Field<std::uint16_t> frame;
     Field<std::uintptr_t> character;
     Field<std::uintptr_t> camera;
+    Field<std::uintptr_t> parent;
     Field<std::uintptr_t> first_child;
     Field<std::uintptr_t> next;
 };
@@ -63,6 +65,11 @@ struct Build {
     void (*restore_objects)();
 };
 
+struct Reach {
+    std::uintptr_t clip = 0;
+    bool with_children = true;
+};
+
 class HalfwayPoses {
 public:
     HalfwayPoses(const Build& build, std::uintptr_t libafp);
@@ -71,23 +78,26 @@ public:
     void frame_advanced(float dt);
     void object_created(std::uintptr_t object);
     void layer_moved_by_game(std::uintptr_t root_clip, int steps, std::uint64_t update);
-    [[nodiscard]] bool show(std::uintptr_t layer, std::uint64_t update, PoseUse use);
+    [[nodiscard]] bool show(std::uintptr_t layer, std::uint64_t update, PoseUse use, Reach reach = {});
     void restore();
 
 private:
+    using Path = std::span<const std::uintptr_t>;
+
     struct GameMove {
         std::uintptr_t root_clip = 0;
         int steps = 0;
         std::uint64_t update = 0;
     };
 
-    [[nodiscard]] Targets targets(std::uintptr_t layer, std::uint64_t update);
-    [[nodiscard]] afp_pose::Pose halfway_pose(
-        std::uintptr_t object, const afp_pose::Pose& live, const afp_pose::Pose& next) const;
+    void find_targets(std::uintptr_t layer, std::uint64_t update);
     [[nodiscard]] int layer_steps(std::uintptr_t layer) const;
     [[nodiscard]] std::uintptr_t tags_of(std::uintptr_t clip) const;
     [[nodiscard]] bool holds_at_end(std::uintptr_t clip, std::uintptr_t tags, bool layer_stops) const;
-    void visit(std::uintptr_t clip, bool held, bool layer_stops);
+    void find_path(std::uintptr_t clip);
+    void visit(std::uintptr_t clip, bool held, bool layer_stops, Path below);
+    void visit_children(std::uintptr_t clip, const std::optional<afp_frame_tags::Step>& step, bool held, Path below);
+    void visit_child(std::uintptr_t child, const std::optional<afp_frame_tags::Step>& step, bool held, Path below);
     void add_object(std::uintptr_t object, const afp_frame_tags::Step& step);
     void add_cameras(std::uintptr_t clip, const afp_frame_tags::Step& step);
 
@@ -101,7 +111,8 @@ private:
     Targets m_targets;
     bool m_shown = false;
     PoseUse m_use = PoseUse::shown_on_screen;
-    std::vector<CameraTarget> m_live_cameras;
+    bool m_with_children = true;
+    std::vector<std::uintptr_t> m_path;
 };
 
 }

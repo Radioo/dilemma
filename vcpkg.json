@@ -6,6 +6,7 @@
     "catch2",
     "md4c",
     "nlohmann-json",
-    "safetyhook"
+    "safetyhook",
+    "unordered-dense"
   ]
 }

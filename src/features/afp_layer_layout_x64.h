@@ -38,6 +38,7 @@ inline constexpr Field<std::uint32_t> placed_fields{0x24};
 inline constexpr Field<std::int32_t> depth{0x28};
 inline constexpr Field<std::uintptr_t> character{0x30};
 inline constexpr Field<std::uintptr_t> camera{0x38};
+inline constexpr Field<std::uintptr_t> parent{0x40};
 inline constexpr Field<std::uintptr_t> first_child{0x48};
 inline constexpr Field<std::uintptr_t> next{0x58};
 inline constexpr Field<std::uint16_t> frame{0x76};

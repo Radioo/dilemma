@@ -54,7 +54,8 @@ std::optional<pose::Pose> after_record(
 {
     Timeline timeline;
     timeline.frame().frame().tag(place_tag, record);
-    return tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 1}, object, now);
+    return tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 1}, object, now)
+        .transform([](const tags::NextPose& next) { return next.pose; });
 }
 
 }
@@ -78,7 +79,10 @@ TEST_CASE("a frame without a record for the object leaves its pose alone")
     Timeline timeline;
     timeline.frame().frame().tag(place_tag, place(0x405, depth + 1).add(200).add(200));
     const pose::Pose now = pose_2d();
-    CHECK(tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 1}, bitmap, now) == now);
+    const auto next = tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 1}, bitmap, now)
+                          .value_or(tags::NextPose{.placed = true});
+    CHECK(next.pose == now);
+    CHECK_FALSE(next.placed);
 }
 
 TEST_CASE("two frames ahead applies both frames in order")
@@ -87,9 +91,10 @@ TEST_CASE("two frames ahead applies both frames in order")
     timeline.frame();
     timeline.frame().tag(place_tag, place(0x405).add(200).add(0));
     timeline.frame().tag(place_tag, place(0x405).add(400).add(0));
-    const pose::Pose next
-        = moved(tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 2}, bitmap, pose_2d()));
-    CHECK(next.matrix[4] == 20.0f);
+    const auto next = tags::pose_after({.tags = timeline.descriptor(), .frame = 0, .frames = 2}, bitmap, pose_2d())
+                          .value_or(tags::NextPose{});
+    CHECK(next.pose.matrix[4] == 20.0f);
+    CHECK(next.placed);
 }
 
 TEST_CASE("a record whose placement has already ended is not applied")

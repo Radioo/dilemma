@@ -41,12 +41,14 @@ void on_layer_entered(safetyhook::Context& ctx)
     State& state = *g_state;
     const auto mode = game::stack_value<std::uint32_t>(ctx, state.query.mode_on_stack);
     const bool bounds = afp_clip_params::reads_bounds(mode);
-    if (bounds || afp_clip_params::reads_global_pose(mode)) {
-        state.shown = state.poses->show(
-            state.query.current_layer.get(state.libafp), state.updates(), PoseUse::measured_by_game);
+    if (!bounds && !afp_clip_params::reads_global_pose(mode)) {
+        return;
     }
+    const std::uintptr_t clip = clip_in(state.query.clip_register, ctx);
+    state.shown = state.poses->show(state.query.current_layer.get(state.libafp), state.updates(),
+        PoseUse::measured_by_game, {.clip = clip, .with_children = bounds});
     if (bounds && state.shown) {
-        state.stale_clip = clip_in(state.query.clip_register, ctx);
+        state.stale_clip = clip;
         measure_again(state, state.stale_clip);
     }
 }
@@ -72,7 +74,14 @@ std::uintptr_t clip_in(ClipRegister, const safetyhook::Context& ctx)
 #else
 std::uintptr_t clip_in(ClipRegister clip_register, const safetyhook::Context& ctx)
 {
-    return clip_register == ClipRegister::ebx ? ctx.ebx : ctx.ebp;
+    switch (clip_register) {
+    case ClipRegister::ebx:
+        return ctx.ebx;
+    case ClipRegister::edi:
+        return ctx.edi;
+    default:
+        return ctx.ebp;
+    }
 }
 #endif
 

@@ -2,10 +2,11 @@
 
 #include "core/afp_frame_tags.h"
 
+#include <ankerl/unordered_dense.h>
+
 #include <cstdint>
 #include <optional>
 #include <set>
-#include <unordered_map>
 #include <utility>
 
 namespace dilemma::afp_clip_steps {
@@ -41,10 +42,12 @@ private:
         std::uint64_t update = 0;
     };
 
-    [[nodiscard]] int settle(const ClipState& now);
+    using Clips = ankerl::unordered_dense::map<std::uintptr_t, Expected>;
+
+    [[nodiscard]] int settle(const ClipState& now, Clips::const_iterator found);
     [[nodiscard]] bool stepped_before(const afp_frame_tags::Step& step) const;
 
-    std::unordered_map<std::uintptr_t, Expected> m_expected;
+    Clips m_expected;
     std::set<std::pair<std::uintptr_t, int>> m_stepped_scripts;
     std::uint64_t m_update = 0;
 };

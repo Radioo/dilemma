@@ -11,6 +11,7 @@ find_package(unofficial-asiosdk CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(unordered_dense CONFIG REQUIRED)
 
 add_library(asio_host STATIC)
 target_link_libraries(asio_host PRIVATE unofficial::asiosdk::host)
@@ -269,7 +270,8 @@ target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
 target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32
-                                           md4c::md4c nlohmann_json::nlohmann_json)
+                                           md4c::md4c nlohmann_json::nlohmann_json
+                                           unordered_dense::unordered_dense)
 
 add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
 target_link_libraries(dilemma PRIVATE dilemma_core)

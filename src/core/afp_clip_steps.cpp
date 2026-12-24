@@ -50,9 +50,12 @@ void ClipSteps::forget(std::uintptr_t clip)
 
 std::optional<afp_frame_tags::Step> ClipSteps::next(const ClipState& now, int steps)
 {
-    const int misses = now.moved_by_game ? 0 : settle(now);
+    const auto found = m_expected.find(now.clip);
+    const int misses = now.moved_by_game ? 0 : settle(now, found);
     if (now.tags == 0 || now.stopped || steps == 0 || now.frame + steps >= afp_frame_tags::frame_count(now.tags)) {
-        m_expected.erase(now.clip);
+        if (found != m_expected.end()) {
+            m_expected.erase(found);
+        }
         return std::nullopt;
     }
     const afp_frame_tags::Step step{.tags = now.tags, .frame = now.frame, .frames = steps};
@@ -60,17 +63,20 @@ std::optional<afp_frame_tags::Step> ClipSteps::next(const ClipState& now, int st
         return step;
     }
     const bool scripted = afp_frame_tags::runs_script(step);
-    m_expected.insert_or_assign(
-        now.clip, Expected{.step = step, .scripted = scripted, .misses = misses, .update = m_update});
+    const Expected expected{.step = step, .scripted = scripted, .misses = misses, .update = m_update};
+    if (found != m_expected.end()) {
+        found->second = expected;
+    } else {
+        m_expected.emplace(now.clip, expected);
+    }
     if (misses >= misses_of_a_driven_clip || (scripted && !stepped_before(step))) {
         return std::nullopt;
     }
     return step;
 }
 
-int ClipSteps::settle(const ClipState& now)
+int ClipSteps::settle(const ClipState& now, Clips::const_iterator found)
 {
-    const auto found = m_expected.find(now.clip);
     if (found == m_expected.end() || found->second.step.tags != now.tags) {
         return 0;
     }

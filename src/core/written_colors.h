@@ -2,9 +2,10 @@
 
 #include "core/afp_pose.h"
 
+#include <ankerl/unordered_dense.h>
+
 #include <cstdint>
 #include <optional>
-#include <unordered_map>
 
 namespace dilemma {
 
@@ -48,7 +49,7 @@ private:
     };
 
     Phase m_phase = Phase::moving;
-    std::unordered_map<std::uint32_t, Write> m_writes;
+    ankerl::unordered_dense::map<std::uint32_t, Write> m_writes;
 };
 
 }

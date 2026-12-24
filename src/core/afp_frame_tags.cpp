@@ -356,19 +356,20 @@ template <typename Visit> bool visit_tags(std::uintptr_t tags, int frame, Visit 
     return true;
 }
 
-bool apply_frame(std::uintptr_t tags, int frame, const PlacedObject& object, afp_pose::Pose& pose)
+bool apply_frame(std::uintptr_t tags, int frame, const PlacedObject& object, NextPose& next)
 {
     return visit_tags(tags, frame, [&](std::uintptr_t at) {
         const std::uint32_t type = tag_type(at);
         if (type == remove_tag) {
-            return std::cmp_not_equal(removed_depth(at), pose.depth);
+            return std::cmp_not_equal(removed_depth(at), next.pose.depth);
         }
         const std::uintptr_t record = tag::record.get(at);
-        if (type != place_tag || std::cmp_not_equal(place::depth.get(record), pose.depth)
+        if (type != place_tag || std::cmp_not_equal(place::depth.get(record), next.pose.depth)
             || std::cmp_less_equal(place::end_frame.get(record), frame)) {
             return true;
         }
-        return place_object(record, object, pose);
+        next.placed = true;
+        return place_object(record, object, next.pose);
     });
 }
 
@@ -424,15 +425,15 @@ bool runs_script(const Step& step)
     return false;
 }
 
-std::optional<afp_pose::Pose> pose_after(const Step& step, const PlacedObject& object, const afp_pose::Pose& now)
+std::optional<NextPose> pose_after(const Step& step, const PlacedObject& object, const afp_pose::Pose& now)
 {
-    afp_pose::Pose pose = now;
+    NextPose next{.pose = now};
     for (int frame = step.frame + 1; frame <= step.frame + step.frames; ++frame) {
-        if (!apply_frame(step.tags, frame, object, pose)) {
+        if (!apply_frame(step.tags, frame, object, next)) {
             return std::nullopt;
         }
     }
-    return pose;
+    return next;
 }
 
 afp_pose::Camera camera_after(const Step& step, std::uint16_t camera_id, const afp_pose::Camera& now)

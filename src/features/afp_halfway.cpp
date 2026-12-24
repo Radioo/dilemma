@@ -3,8 +3,9 @@
 #include "core/units.h"
 #include "features/machine_handover.h"
 
+#include <algorithm>
 #include <cstddef>
-#include <utility>
+#include <optional>
 
 namespace dilemma::afp_halfway {
 
@@ -71,6 +72,18 @@ afp_pose::Pose held_color(const afp_pose::Pose& from, const afp_pose::Pose& next
     return held;
 }
 
+afp_pose::Pose halfway_pose(
+    const WrittenColors::Choice& written, const afp_pose::Pose& live, const afp_pose::Pose& next)
+{
+    afp_pose::Pose from = live;
+    if (written.from) {
+        from.has_color = written.from->has_value();
+        from.color = written.from->value_or(afp_pose::ColorTransform{});
+    }
+    const afp_pose::Pose to = written.held ? held_color(from, next, written.opacity_follows) : next;
+    return to == from ? from : afp_pose::lerp(from, to, units::half);
+}
+
 }
 
 HalfwayPoses::HalfwayPoses(const Build& build, std::uintptr_t libafp) : m_build(build), m_libafp(libafp)
@@ -109,41 +122,53 @@ int HalfwayPoses::layer_steps(std::uintptr_t layer) const
         m_frame_dt);
 }
 
-bool HalfwayPoses::show(std::uintptr_t layer, std::uint64_t update, PoseUse use)
+bool HalfwayPoses::show(std::uintptr_t layer, std::uint64_t update, PoseUse use, Reach reach)
 {
     if (m_shown || layer == 0 || machine_handover::frame_start(update)) {
         return false;
     }
     m_use = use;
-    Targets halfway = targets(layer, update);
-    m_build.show_objects(halfway.objects);
-    swap_cameras(halfway.cameras);
-    m_live_cameras = std::move(halfway.cameras);
+    m_with_children = reach.with_children;
+    find_path(reach.clip);
+    find_targets(layer, update);
+    m_build.show_objects(m_targets.objects);
+    swap_cameras(m_targets.cameras);
     m_shown = true;
     return true;
 }
 
 void HalfwayPoses::restore()
 {
-    swap_cameras(m_live_cameras);
+    swap_cameras(m_targets.cameras);
     m_build.restore_objects();
     m_shown = false;
 }
 
-Targets HalfwayPoses::targets(std::uintptr_t layer, std::uint64_t update)
+void HalfwayPoses::find_path(std::uintptr_t clip)
 {
+    m_path.clear();
+    for (std::uintptr_t at = clip; at != 0; at = m_build.object.parent.get(at)) {
+        m_path.push_back(at);
+    }
+    std::ranges::reverse(m_path);
+}
+
+void HalfwayPoses::find_targets(std::uintptr_t layer, std::uint64_t update)
+{
+    m_targets.objects.clear();
+    m_targets.cameras.clear();
     const std::uintptr_t first_root = m_build.layer.root_clip.get(layer);
     m_clips.start_update(update);
     m_moved_by_game = first_root != 0 && m_game_move.root_clip == first_root && m_game_move.update == update;
     m_steps = m_moved_by_game ? m_game_move.steps : layer_steps(layer);
     bool layer_stops = (m_build.layer.attributes.get(layer) & layer_attribute::stops_at_end) != 0;
     for (std::uintptr_t root = first_root; root != 0; root = m_build.object.next.get(root)) {
-        if ((m_build.object.flags.get(root) & object_flag::dead) == 0) {
-            visit(root, false, layer_stops);
+        const bool wanted = m_path.empty() || m_path.front() == root;
+        if (wanted && (m_build.object.flags.get(root) & object_flag::dead) == 0) {
+            visit(root, false, layer_stops, Path{m_path}.subspan(m_path.empty() ? 0 : 1));
         }
         layer_stops = false;
     }
-    return std::exchange(m_targets, {});
 }
 
 std::uintptr_t HalfwayPoses::tags_of(std::uintptr_t clip) const
@@ -166,7 +191,7 @@ bool HalfwayPoses::holds_at_end(std::uintptr_t clip, std::uintptr_t tags, bool l
     return tags == 0 || m_build.object.frame.get(clip) + 1 >= afp_frame_tags::frame_count(tags);
 }
 
-void HalfwayPoses::visit(std::uintptr_t clip, bool held, bool layer_stops)
+void HalfwayPoses::visit(std::uintptr_t clip, bool held, bool layer_stops, Path below)
 {
     const ObjectLayout& fields = m_build.object;
     const std::uintptr_t tags = tags_of(clip);
@@ -181,15 +206,35 @@ void HalfwayPoses::visit(std::uintptr_t clip, bool held, bool layer_stops)
     if (step) {
         add_cameras(clip, *step);
     }
-    for (std::uintptr_t child = fields.first_child.get(clip); child != 0; child = fields.next.get(child)) {
-        if ((fields.flags.get(child) & object_flag::dead) != 0) {
-            continue;
-        }
-        if (step) {
-            add_object(child, *step);
-        }
-        visit(child, held_here, false);
+    visit_children(clip, step, held_here, below);
+}
+
+void HalfwayPoses::visit_children(
+    std::uintptr_t clip, const std::optional<afp_frame_tags::Step>& step, bool held, Path below)
+{
+    if (!below.empty()) {
+        visit_child(below.front(), step, held, below.subspan(1));
+        return;
     }
+    if (!m_with_children) {
+        return;
+    }
+    const ObjectLayout& fields = m_build.object;
+    for (std::uintptr_t child = fields.first_child.get(clip); child != 0; child = fields.next.get(child)) {
+        visit_child(child, step, held, below);
+    }
+}
+
+void HalfwayPoses::visit_child(
+    std::uintptr_t child, const std::optional<afp_frame_tags::Step>& step, bool held, Path below)
+{
+    if ((m_build.object.flags.get(child) & object_flag::dead) != 0) {
+        return;
+    }
+    if (step) {
+        add_object(child, *step);
+    }
+    visit(child, held, false, below);
 }
 
 void HalfwayPoses::add_object(std::uintptr_t object, const afp_frame_tags::Step& step)
@@ -209,28 +254,18 @@ void HalfwayPoses::add_object(std::uintptr_t object, const afp_frame_tags::Step&
         .position_locked = (timeline & timeline_flag::position_locked) != 0,
     };
     const afp_pose::Pose now = m_build.read_pose(object);
-    if (const auto next = afp_frame_tags::pose_after(step, placed, now)) {
-        const afp_pose::Pose halfway = halfway_pose(object, now, *next);
-        if (halfway != now) {
-            m_targets.objects.push_back({object, halfway});
-        }
+    const std::optional<afp_frame_tags::NextPose> next = afp_frame_tags::pose_after(step, placed, now);
+    if (!next) {
+        return;
     }
-}
-
-afp_pose::Pose HalfwayPoses::halfway_pose(
-    std::uintptr_t object, const afp_pose::Pose& live, const afp_pose::Pose& next) const
-{
     const WrittenColors::Choice written = m_build.written_color(object, m_use);
-    afp_pose::Pose from = live;
-    if (written.from) {
-        from.has_color = written.from->has_value();
-        from.color = written.from->value_or(afp_pose::ColorTransform{});
+    if (!next->placed && !written.from) {
+        return;
     }
-    afp_pose::Pose to = next;
-    if (written.held) {
-        to = held_color(from, next, written.opacity_follows);
+    const afp_pose::Pose halfway = halfway_pose(written, now, next->pose);
+    if (halfway != now) {
+        m_targets.objects.push_back({object, halfway});
     }
-    return to == from ? from : afp_pose::lerp(from, to, units::half);
 }
 
 void HalfwayPoses::add_cameras(std::uintptr_t clip, const afp_frame_tags::Step& step)

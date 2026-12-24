@@ -127,6 +127,7 @@ afp_halfway::Build halfway_build()
                 .frame = object::frame,
                 .character = object::character,
                 .camera = object::camera,
+                .parent = object::parent,
                 .first_child = object::first_child,
                 .next = object::next},
         .layer{.attributes = layer::attributes,
