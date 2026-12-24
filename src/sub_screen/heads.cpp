@@ -53,4 +53,17 @@ std::vector<D3DPRESENT_PARAMETERS> group_parameters(const D3DPRESENT_PARAMETERS&
     return parameters;
 }
 
+std::vector<D3DDISPLAYMODEEX> group_modes(const D3DDISPLAYMODEEX& main, const D3DDISPLAYMODE& sub, UINT heads)
+{
+    const D3DDISPLAYMODEEX second{.Size = sizeof(D3DDISPLAYMODEEX),
+        .Width = sub.Width,
+        .Height = sub.Height,
+        .RefreshRate = sub.RefreshRate,
+        .Format = sub.Format,
+        .ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE};
+    std::vector<D3DDISPLAYMODEEX> modes{main, second};
+    modes.resize(std::max<std::size_t>(heads, main_and_sub), D3DDISPLAYMODEEX{.Size = sizeof(D3DDISPLAYMODEEX)});
+    return modes;
+}
+
 }

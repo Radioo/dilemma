@@ -19,6 +19,7 @@ namespace {
 using Microsoft::WRL::ComPtr;
 
 constexpr std::uintptr_t create_device_method = 16;
+constexpr std::uintptr_t create_device_ex_method = 20;
 constexpr D3DFORMAT mode_format = D3DFMT_X8R8G8B8;
 constexpr D3DDISPLAYMODE windowed_mode{.Width = 1920, .Height = 1080, .RefreshRate = 0, .Format = mode_format};
 
@@ -29,12 +30,16 @@ struct DeviceRequest {
     HWND focus = nullptr;
     DWORD flags = 0;
     D3DPRESENT_PARAMETERS* parameters = nullptr;
+    D3DDISPLAYMODEEX* mode = nullptr;
     IDirect3DDevice9** device = nullptr;
+    bool extended = false;
 };
 
 struct Opening {
     CreateWindowFn create_window = nullptr;
     safetyhook::InlineHook create_device;
+    safetyhook::InlineHook create_device_ex;
+    bool creating = false;
     D3DPRESENT_PARAMETERS main{};
     std::unique_ptr<Window> window;
 };
@@ -88,6 +93,10 @@ WindowArea monitor_area(IDirect3D9* direct3d, UINT adapter)
 
 HRESULT create_as_asked(const DeviceRequest& request)
 {
+    if (request.extended) {
+        return g_opening->create_device_ex.stdcall<HRESULT>(request.direct3d, request.adapter, request.type,
+            request.focus, request.flags, request.parameters, request.mode, request.device);
+    }
     return g_opening->create_device.stdcall<HRESULT>(request.direct3d, request.adapter, request.type, request.focus,
         request.flags, request.parameters, request.device);
 }
@@ -100,7 +109,12 @@ HRESULT create_with_two_heads(const DeviceRequest& request, const SecondHead& se
             .main_window = request.parameters->hDeviceWindow, .area = monitor_area(request.direct3d, second.adapter)});
     std::vector<D3DPRESENT_PARAMETERS> parameters
         = group_parameters(*request.parameters, {.window = g_opening->window->handle(), .mode = mode}, second.heads);
+    std::vector<D3DDISPLAYMODEEX> modes;
     DeviceRequest shared = request;
+    if (request.mode != nullptr) {
+        modes = group_modes(*request.mode, mode, second.heads);
+        shared.mode = modes.data();
+    }
     shared.flags |= D3DCREATE_ADAPTERGROUP_DEVICE;
     shared.parameters = parameters.data();
     const HRESULT result = create_as_asked(shared);
@@ -152,22 +166,50 @@ HRESULT create_shared_or_alone(const DeviceRequest& request)
     }
 }
 
+HRESULT create(const DeviceRequest& request) noexcept
+{
+    try {
+        if (std::exchange(g_opening->creating, true)) {
+            return create_as_asked(request);
+        }
+        g_opening->main = *request.parameters;
+        const HRESULT result = create_shared_or_alone(request);
+        g_opening->creating = false;
+        return result;
+    } catch (const std::exception&) {
+        return D3DERR_NOTAVAILABLE;
+    }
+}
+
 HRESULT STDMETHODCALLTYPE on_create_device(IDirect3D9* direct3d, UINT adapter, D3DDEVTYPE type, HWND focus, DWORD flags,
     D3DPRESENT_PARAMETERS* parameters, IDirect3DDevice9** device) noexcept
 {
-    const DeviceRequest request{.direct3d = direct3d,
+    return create({.direct3d = direct3d,
         .adapter = adapter,
         .type = type,
         .focus = focus,
         .flags = flags,
         .parameters = parameters,
-        .device = device};
-    g_opening->main = *parameters;
-    try {
-        return create_shared_or_alone(request);
-    } catch (const std::exception&) {
-        return D3DERR_NOTAVAILABLE;
-    }
+        .device = device});
+}
+
+HRESULT STDMETHODCALLTYPE on_create_device_ex(IDirect3D9* direct3d, UINT adapter, D3DDEVTYPE type, HWND focus,
+    DWORD flags, D3DPRESENT_PARAMETERS* parameters, D3DDISPLAYMODEEX* mode, IDirect3DDevice9** device) noexcept
+{
+    return create({.direct3d = direct3d,
+        .adapter = adapter,
+        .type = type,
+        .focus = focus,
+        .flags = flags,
+        .parameters = parameters,
+        .mode = mode,
+        .device = device,
+        .extended = true});
+}
+
+template <typename Interface> std::uintptr_t method_of(Interface* object, std::uintptr_t number)
+{
+    return read<std::uintptr_t>(read<std::uintptr_t>(address_of(object)) + number * sizeof(std::uintptr_t));
 }
 
 ComPtr<IDirect3DSwapChain9> sub_chain_of(IDirect3DDevice9* device, const Opening& opening)
@@ -196,11 +238,14 @@ void share_next_device(IDirect3D9* direct3d, CreateWindowFn create_window)
     if (FAILED(direct3d->QueryInterface(IID_PPV_ARGS(&unwrapped)))) {
         return;
     }
-    const auto methods = read<std::uintptr_t>(address_of(unwrapped.Get()));
-    const auto create_device = read<std::uintptr_t>(methods + create_device_method * sizeof(std::uintptr_t));
     g_opening = std::make_unique<Opening>();
     g_opening->create_window = create_window;
-    g_opening->create_device = game::inline_hook_address(create_device, on_create_device);
+    g_opening->create_device
+        = game::inline_hook_address(method_of(unwrapped.Get(), create_device_method), on_create_device);
+    if (ComPtr<IDirect3D9Ex> extended; SUCCEEDED(unwrapped.As(&extended))) {
+        g_opening->create_device_ex
+            = game::inline_hook_address(method_of(extended.Get(), create_device_ex_method), on_create_device_ex);
+    }
 }
 
 std::unique_ptr<Display> open_display(IDirect3DDevice9* device)

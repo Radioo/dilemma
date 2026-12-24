@@ -18,5 +18,7 @@ struct SubHead {
 [[nodiscard]] D3DPRESENT_PARAMETERS sub_head_parameters(const D3DPRESENT_PARAMETERS& main, const SubHead& head);
 [[nodiscard]] std::vector<D3DPRESENT_PARAMETERS> group_parameters(
     const D3DPRESENT_PARAMETERS& main, const SubHead& head, UINT heads);
+[[nodiscard]] std::vector<D3DDISPLAYMODEEX> group_modes(
+    const D3DDISPLAYMODEEX& main, const D3DDISPLAYMODE& sub, UINT heads);
 
 }
