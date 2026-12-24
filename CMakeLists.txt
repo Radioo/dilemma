@@ -308,6 +308,9 @@ set(x86_sources
     src/games/infinite_infection/state_frames.cpp
     src/games/infinite_infection/state_holds.cpp
     src/games/infinite_infection/status_reads.cpp
+    src/games/infinite_infection/sub_screen.cpp
+    src/games/infinite_infection/sub_screen_art.cpp
+    src/games/infinite_infection/sub_screen_theme.cpp
     src/games/infinite_infection/result_line.cpp
     src/hook/register_calls.cpp
     src/features/machine_runs.cpp

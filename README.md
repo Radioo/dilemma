@@ -17,6 +17,7 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
 | `audio` | `asio_device` | empty | ASIO driver name, as listed under `HKLM\SOFTWARE\ASIO`; empty takes the first one |
 | `audio` | `asio_outputs` | `2` | with ASIO, `8` also plays on separate woofer and headphone outputs |
 | `audio` | `offset_ms` | `0` | with ASIO, plays the music this many ms later (negative is earlier) |
+| `sub_screen` | `enabled` | `0` | BOOTH and -infinite infection-: `1` opens a sub screen on a second monitor |
 
 ## What dilemma changes in the game
 
@@ -53,10 +54,28 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
   are the only notes BOOTH judges as NEAR.
 - The result screen shows the FAST and SLOW counts on the line under the judgement counts.
 - The letters and digits are the game's own, recoloured. dilemma ships no images.
+- With the sub screen a player can move the display, add the difference in ms, choose which judgements show it, and swap
+  the two colours.
 
 ### Lobby jump
 
 - On music select, BT-D moves the cursor straight to a song that has an online lobby waiting for players.
+
+### Sub screen (`sub_screen.enabled=1`, BOOTH and -infinite infection-)
+
+- A second monitor shows the sub screen of SOUND VOLTEX ∇ in the style of the game. It is made for touch and works with a mouse.
+- On the title it shows the logo. When the game asks for a PIN it opens a number pad, and the button in the top left
+  corner opens the number pad at any other time.
+- **Options**, on music select, the matching screen and during a song: place, ms and colours of the FAST/SLOW display,
+  audio offset (with ASIO), video offset, lane speed and headphone volume.
+- **Music search**, on music select: find songs by title or artist with a Japanese or an English keyboard. Touching a
+  song moves the music select to it. Charts the player has not unlocked are left out.
+- In full screen it uses the second monitor of the graphics card that shows the game. In windowed mode it opens as a second
+  window.
+- The pictures come from the two games' own files, so the folder of a SOUND VOLTEX ∇ install has to sit next to the
+  game's folder. dilemma finds it by itself. Without it the sub screen stays closed and the log says so.
+- The game needs a `spice.exe` that gives it 4 GB of memory: the one in spice2x's `extras\largeaddressaware` folder. With
+  the other one the sub screen stays closed.
 
 ### Audio and video offsets
 
@@ -67,7 +86,9 @@ dilemma is a hook DLL for SOUND VOLTEX that adds various improvements.
   so keys 8 and 2 do nothing and the audio row is not shown.
 - The offsets are saved on the server: `game.save` carries an extra `dilemma` node with `audio_offset` and
   `video_offset`, and dilemma reads them back from the same node in `game.load`. A guest starts at 0, and so does a
-  player whose server does not return the node.
+  player whose server does not return the node. The FAST/SLOW choices of the sub screen travel in the same node as
+  `fast_slow_place` (0 to 4), `fast_slow_words` (0 to 2), `fast_slow_ms` (0 to 3) and `fast_slow_swapped` (0 or 1), all
+  `s8`.
 
 ### ASIO output (`audio.backend=asio`)
 

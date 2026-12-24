@@ -41,6 +41,7 @@
 #include "games/infinite_infection/state_formulas.h"
 #include "games/infinite_infection/state_frames.h"
 #include "games/infinite_infection/status_reads.h"
+#include "games/infinite_infection/sub_screen.h"
 #include "hook/game_log.h"
 #include "hook/game_module.h"
 
@@ -250,6 +251,9 @@ void install(const Config& config)
     }
     install_input();
     install_hud();
+    if (config.sub_screen && !sub_screen::install(frames_per_update)) {
+        game_log::write("sub screen: unknown build, not shown");
+    }
 }
 
 }
