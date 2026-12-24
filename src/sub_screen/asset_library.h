@@ -32,6 +32,12 @@ struct Replacement {
     Fit fit = Fit::inside;
     float scale = 1.0F;
     bool turned = false;
+    float rise = 0.0F;
+};
+
+struct ChangedSheet {
+    std::size_t place = 0;
+    TextureSheet sheet;
 };
 
 class AssetLibrary {
@@ -41,6 +47,7 @@ public:
     void add_package(IfsPackage package);
     void add_images(std::string_view prefix, TextureSheets textures);
     std::size_t add_sheet(TextureSheet sheet);
+    void set_image(const std::string& name, TextureSheet sheet, const PixelRect& area);
     void replace_image(std::string_view name, const Replacement& replacement);
     void compose_image(std::string_view name, ImageParts parts);
 
@@ -48,6 +55,7 @@ public:
     [[nodiscard]] const Animation& required_animation(std::string_view name);
     [[nodiscard]] Pictures image(std::string_view name) const;
     [[nodiscard]] std::vector<TextureSheet> take_new_sheets();
+    [[nodiscard]] std::vector<ChangedSheet> take_changed_sheets();
 
 private:
     [[nodiscard]] std::optional<Picture> sheet_picture(std::string_view name) const;
@@ -63,6 +71,7 @@ private:
     std::vector<IfsPackage> m_packages;
     TextureSheets m_textures;
     std::size_t m_taken_sheets = 0;
+    std::vector<ChangedSheet> m_changed_sheets;
     std::flat_map<std::string, Replacement, std::less<>> m_replacements;
     std::flat_map<std::string, ImageParts, std::less<>> m_compositions;
     std::flat_map<std::string, std::unique_ptr<Animation>, std::less<>> m_animations;

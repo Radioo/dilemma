@@ -125,6 +125,7 @@ set(shared_sources
     src/sub_screen/movie_clip.cpp
     src/sub_screen/movie_script.cpp
     src/sub_screen/number_pad.cpp
+    src/sub_screen/panel_pieces.cpp
     src/sub_screen/png_file.cpp
     src/sub_screen/options_page.cpp
     src/sub_screen/music_database.cpp
@@ -147,6 +148,7 @@ set(shared_sources
     src/sub_screen/text.cpp
     src/sub_screen/texture_package.cpp
     src/sub_screen/texture_sheet.cpp
+    src/sub_screen/timer_digits.cpp
     src/sub_screen/touch_area.cpp
     src/sub_screen/touch_button.cpp
     src/sub_screen/touch_effects.cpp
@@ -366,7 +368,7 @@ endif()
 set(shader_dir "${CMAKE_BINARY_DIR}/shaders")
 file(MAKE_DIRECTORY "${shader_dir}")
 find_program(FXC fxc REQUIRED)
-foreach(shader vertex pixel blue magenta lettering whitened)
+foreach(shader vertex pixel blue magenta pink gold lettering whitened greyed inked)
     set(profile ps_3_0)
     if(shader STREQUAL vertex)
         set(profile vs_3_0)
@@ -412,6 +414,7 @@ enable_testing()
 set(test_sources
     tests/afp_math_test.cpp
     tests/afp_pose_test.cpp
+    tests/asset_library_test.cpp
     tests/badge_places_test.cpp
     tests/afp_clip_params_test.cpp
     tests/clip_follow_test.cpp

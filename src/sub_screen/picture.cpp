@@ -8,11 +8,19 @@ namespace dilemma::sub_screen {
 
 namespace {
 
+constexpr float edge_pixel = 1.0F;
+
 float between(float first, float last, float part)
 {
     return first + (last - first) * part;
 }
 
+}
+
+Corners without_edge_pixels(const Corners& image)
+{
+    const Box inner{edge_pixel, edge_pixel, image.back().x - edge_pixel, image.back().y - edge_pixel};
+    return placed_part({.corners = image}, {.place = inner, .source = inner}).corners;
 }
 
 Box bounds_of(const Pictures& pictures)

@@ -2,6 +2,7 @@
 
 #include "core/units.h"
 #include "sub_screen/screen_rate.h"
+#include "sub_screen/timer_digits.h"
 
 #include <algorithm>
 #include <format>
@@ -132,15 +133,15 @@ void CommonFrame::update_timer(std::optional<int> seconds_left)
         return;
     }
     timer->set_color(see_through(static_cast<float>(m_timer_shown) / static_cast<float>(timer_fade_updates)));
-    show_digit("timer__usr/timer_10_usr", m_seconds_left / units::decimal_base);
-    show_digit("timer__usr/timer_01_usr", m_seconds_left % units::decimal_base);
+    show_digit("timer__usr/timer_10_usr", timer_digits::tens_image(m_seconds_left / units::decimal_base));
+    show_digit("timer__usr/timer_01_usr", timer_digits::ones_image(m_seconds_left % units::decimal_base));
 }
 
-void CommonFrame::show_digit(const char* path, int digit)
+void CommonFrame::show_digit(const char* path, const std::string& image)
 {
     MovieClip* clip = m_layer.clip().find(path);
     if (clip != nullptr) {
-        clip->set_pictures(m_assets->image(std::format("num_time_{}", digit)));
+        clip->set_pictures(m_assets->image(image));
     }
 }
 

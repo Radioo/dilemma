@@ -3,8 +3,12 @@
 #include "core/memory.h"
 
 #include "quad_blue_shader.h"
+#include "quad_gold_shader.h"
+#include "quad_greyed_shader.h"
+#include "quad_inked_shader.h"
 #include "quad_lettering_shader.h"
 #include "quad_magenta_shader.h"
+#include "quad_pink_shader.h"
 #include "quad_pixel_shader.h"
 #include "quad_vertex_shader.h"
 #include "quad_whitened_shader.h"
@@ -28,8 +32,6 @@ using Microsoft::WRL::ComPtr;
 constexpr std::array<std::size_t, 6> corner_order{0, 1, 2, 2, 1, 3};
 constexpr UINT corners_per_triangle = 3;
 constexpr UINT bgra_bytes = 4;
-constexpr UINT bc3_block = 4;
-constexpr UINT bc3_block_bytes = 16;
 constexpr float clip_range = 2.0F;
 constexpr D3DCOLOR black = 0xFF000000;
 constexpr DWORD every_channel
@@ -97,21 +99,28 @@ RECT scissor_of(const Quad& quad, const TargetSize& size)
         .bottom = pixel(quad.clip->bottom * down, height)};
 }
 
+D3DFORMAT device_format(PixelFormat format)
+{
+    switch (format) {
+    case PixelFormat::bc1:
+        return D3DFMT_DXT1;
+    case PixelFormat::bc3:
+        return D3DFMT_DXT5;
+    default:
+        return D3DFMT_A8R8G8B8;
+    }
+}
+
 void fill_texture(IDirect3DTexture9* texture, const TextureSheet& sheet)
 {
-    const bool blocks = sheet.format == PixelFormat::bc3;
-    const auto width = static_cast<UINT>(sheet.width);
-    const auto height = static_cast<UINT>(sheet.height);
-    const std::size_t row_bytes
-        = blocks ? (width + bc3_block - 1) / bc3_block * bc3_block_bytes : std::size_t{width} * bgra_bytes;
-    const std::size_t rows = blocks ? (height + bc3_block - 1) / bc3_block : height;
+    const RowLayout layout = rows_of(sheet.format, sheet.width, sheet.height);
     D3DLOCKED_RECT locked{};
     check(texture->LockRect(0, &locked, nullptr, 0), "sheet memory");
     const std::span<const std::uint8_t> pixels(sheet.pixels);
     const std::span<std::uint8_t> written(
-        static_cast<std::uint8_t*>(locked.pBits), rows * static_cast<std::size_t>(locked.Pitch));
-    for (std::size_t row = 0; row < rows; ++row) {
-        std::ranges::copy(pixels.subspan(row * row_bytes, row_bytes),
+        static_cast<std::uint8_t*>(locked.pBits), layout.rows * static_cast<std::size_t>(locked.Pitch));
+    for (std::size_t row = 0; row < layout.rows; ++row) {
+        std::ranges::copy(pixels.subspan(row * layout.bytes, layout.bytes),
             written.subspan(row * static_cast<std::size_t>(locked.Pitch)).begin());
     }
     texture->UnlockRect(0);
@@ -136,12 +145,16 @@ QuadRenderer::QuadRenderer(ComPtr<IDirect3DDevice9> device) : m_device(std::move
 
 void QuadRenderer::create_shaders()
 {
-    const std::array<std::pair<std::span<const BYTE>, ComPtr<IDirect3DPixelShader9>*>, 5> pixel_shaders{{
+    const std::array<std::pair<std::span<const BYTE>, ComPtr<IDirect3DPixelShader9>*>, 9> pixel_shaders{{
         {quad_pixel_shader, &m_pixel_shader},
         {quad_blue_shader, &m_blue_shader},
         {quad_magenta_shader, &m_magenta_shader},
+        {quad_pink_shader, &m_pink_shader},
+        {quad_gold_shader, &m_gold_shader},
         {quad_lettering_shader, &m_lettering_shader},
         {quad_whitened_shader, &m_whitened_shader},
+        {quad_greyed_shader, &m_greyed_shader},
+        {quad_inked_shader, &m_inked_shader},
     }};
     for (const auto& [code, shader] : pixel_shaders) {
         check(m_device->CreatePixelShader(words_of(code).data(), shader->GetAddressOf()), "pixel shader");
@@ -160,7 +173,7 @@ void QuadRenderer::create_shaders()
 
 ComPtr<IDirect3DTexture9> QuadRenderer::create_texture(const TextureSheet& sheet)
 {
-    const D3DFORMAT format = sheet.format == PixelFormat::bc3 ? D3DFMT_DXT5 : D3DFMT_A8R8G8B8;
+    const D3DFORMAT format = device_format(sheet.format);
     const auto width = static_cast<UINT>(sheet.width);
     const auto height = static_cast<UINT>(sheet.height);
     ComPtr<IDirect3DTexture9> source;
@@ -172,9 +185,21 @@ ComPtr<IDirect3DTexture9> QuadRenderer::create_texture(const TextureSheet& sheet
     return texture;
 }
 
+QuadRenderer::Sheet QuadRenderer::create_sheet(const TextureSheet& sheet)
+{
+    return {.texture = create_texture(sheet),
+        .tint = sheet.tint,
+        .size = {static_cast<float>(sheet.width), static_cast<float>(sheet.height), 0.0F, 0.0F}};
+}
+
 void QuadRenderer::add_sheet(const TextureSheet& sheet)
 {
-    m_sheets.push_back({.texture = create_texture(sheet), .tint = sheet.tint});
+    m_sheets.push_back(create_sheet(sheet));
+}
+
+void QuadRenderer::change_sheet(std::size_t place, const TextureSheet& sheet)
+{
+    m_sheets.at(place) = create_sheet(sheet);
 }
 
 void QuadRenderer::write_vertices(const DrawList& list)
@@ -218,14 +243,28 @@ void QuadRenderer::bind(const TargetSize& size)
 
 IDirect3DPixelShader9* QuadRenderer::shader_for(const Quad& quad, const Sheet& sheet) const
 {
-    if (quad.paint == Paint::lettering) {
+    switch (quad.paint) {
+    case Paint::lettering:
         return m_lettering_shader.Get();
+    case Paint::glowing:
+        return m_whitened_shader.Get();
+    case Paint::greyed:
+        return m_greyed_shader.Get();
+    case Paint::inked:
+        return m_inked_shader.Get();
+    case Paint::plain:
+    case Paint::added:
+        break;
     }
     switch (sheet.tint) {
     case SheetTint::blue:
         return m_blue_shader.Get();
     case SheetTint::magenta:
         return m_magenta_shader.Get();
+    case SheetTint::pink:
+        return m_pink_shader.Get();
+    case SheetTint::gold:
+        return m_gold_shader.Get();
     case SheetTint::white:
         return m_whitened_shader.Get();
     case SheetTint::none:
@@ -239,8 +278,10 @@ void QuadRenderer::bind_quad(const Quad& quad, const TargetSize& size)
     const RECT scissor = scissor_of(quad, size);
     const Sheet& sheet = quad.sheet ? m_sheets.at(*quad.sheet) : m_white;
     m_device->SetScissorRect(&scissor);
-    m_device->SetRenderState(D3DRS_DESTBLEND, quad.paint == Paint::added ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+    const bool added = quad.paint == Paint::added || quad.paint == Paint::glowing;
+    m_device->SetRenderState(D3DRS_DESTBLEND, added ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
     m_device->SetPixelShader(shader_for(quad, sheet));
+    m_device->SetPixelShaderConstantF(0, sheet.size.data(), 1);
     m_device->SetTexture(0, sheet.texture.Get());
 }
 

@@ -56,7 +56,7 @@ Corners centered(const Corners& place, const Corners& picture, float factor)
     const float scale = std::min(width / size.x, height / size.y) * factor;
     const float left = place.front().x + (width - size.x * scale) * units::half;
     const float top = place.front().y + (height - size.y * scale) * units::half;
-    Corners corners = picture;
+    Corners corners = without_edge_pixels(picture);
     for (ShapePoint& point : corners) {
         point.x = left + point.x * scale;
         point.y = top + point.y * scale;
@@ -106,6 +106,31 @@ std::vector<TextureSheet> AssetLibrary::take_new_sheets()
             .tint = sheet.tint});
     }
     return sheets;
+}
+
+void AssetLibrary::set_image(const std::string& name, TextureSheet sheet, const PixelRect& area)
+{
+    const auto known = m_textures.images.find(name);
+    if (known == m_textures.images.end()) {
+        m_textures.images.emplace(name, SheetImage{.sheet = add_sheet(std::move(sheet)), .area = area});
+        return;
+    }
+    const std::size_t place = known->second.sheet;
+    known->second.area = area;
+    TextureSheet& old = m_textures.sheets[place];
+    if (place >= m_taken_sheets) {
+        old = std::move(sheet);
+        return;
+    }
+    old.width = sheet.width;
+    old.height = sheet.height;
+    old.format = sheet.format;
+    m_changed_sheets.push_back({.place = place, .sheet = std::move(sheet)});
+}
+
+std::vector<ChangedSheet> AssetLibrary::take_changed_sheets()
+{
+    return std::exchange(m_changed_sheets, {});
 }
 
 void AssetLibrary::replace_image(std::string_view name, const Replacement& replacement)
@@ -201,6 +226,9 @@ Picture AssetLibrary::replaced_picture(const MeshShape& shape, const Replacement
     Picture placed = *picture;
     placed.corners = replacement.fit == Fit::cover ? covering(shape.corners, picture->corners)
                                                    : centered(shape.corners, picture->corners, replacement.scale);
+    for (ShapePoint& corner : placed.corners) {
+        corner.y -= replacement.rise;
+    }
     if (replacement.turned) {
         for (std::size_t corner = 0; corner < placed.corners.size() / 2; ++corner) {
             ShapePoint& first = placed.corners[corner];

@@ -1,5 +1,7 @@
 float4 pixels_to_clip : register(c0);
 
+float2 sheet_size : register(c0);
+
 sampler2D sheet : register(s0);
 
 struct Corner
@@ -30,6 +32,17 @@ PlacedPixel vertex_main(Corner corner)
     return placed;
 }
 
+float4 sheet_at(float2 uv)
+{
+    float2 across = ddx(uv);
+    float2 down = ddy(uv);
+    float texels_per_pixel = max(length(across * sheet_size), length(down * sheet_size));
+    float spread = 0.25 * saturate(texels_per_pixel - 1.0) * saturate(2.0 - texels_per_pixel * 0.25);
+    float2 near = (across + down) * spread;
+    float2 far = (across - down) * spread;
+    return (tex2D(sheet, uv + near) + tex2D(sheet, uv - near) + tex2D(sheet, uv + far) + tex2D(sheet, uv - far)) * 0.25;
+}
+
 float hue_of(float3 color, float most, float range)
 {
     float3 part = color.gbr - color.brg;
@@ -51,12 +64,12 @@ float3 green_to(float target, float3 color)
 
 float4 pixel_main(Pixel pixel) : COLOR0
 {
-    return tex2D(sheet, pixel.uv) * pixel.color;
+    return sheet_at(pixel.uv) * pixel.color;
 }
 
 float4 recolored(Pixel pixel, float hue)
 {
-    float4 texel = tex2D(sheet, pixel.uv);
+    float4 texel = sheet_at(pixel.uv);
     return float4(green_to(hue, texel.rgb), texel.a) * pixel.color;
 }
 
@@ -70,16 +83,42 @@ float4 magenta_main(Pixel pixel) : COLOR0
     return recolored(pixel, 0.855);
 }
 
+float4 pink_main(Pixel pixel) : COLOR0
+{
+    return recolored(pixel, 0.94);
+}
+
+float4 gold_main(Pixel pixel) : COLOR0
+{
+    return recolored(pixel, 0.125);
+}
+
 float4 whitened_main(Pixel pixel) : COLOR0
 {
-    return float4(1.0, 1.0, 1.0, tex2D(sheet, pixel.uv).a) * pixel.color;
+    return float4(1.0, 1.0, 1.0, sheet_at(pixel.uv).a) * pixel.color;
 }
 
 float4 lettering_main(Pixel pixel) : COLOR0
 {
-    static const float darkest_letter = 0.45;
-    static const float full_letter = 0.85;
-    float4 texel = tex2D(sheet, pixel.uv);
+    static const float darkest_letter = 0.4;
+    static const float full_letter = 0.95;
+    float4 texel = sheet_at(pixel.uv);
     float white = min(texel.r, min(texel.g, texel.b));
-    return float4(1.0, 1.0, 1.0, texel.a * smoothstep(darkest_letter, full_letter, white)) * pixel.color;
+    return float4(1.0, 1.0, 1.0, texel.a * saturate((white - darkest_letter) / (full_letter - darkest_letter))) * pixel.color;
+}
+
+float4 greyed_main(Pixel pixel) : COLOR0
+{
+    float4 texel = sheet_at(pixel.uv);
+    float most = max(texel.r, max(texel.g, texel.b));
+    return float4(most, most, most, texel.a) * pixel.color;
+}
+
+float4 inked_main(Pixel pixel) : COLOR0
+{
+    static const float full_ink = 0.4;
+    static const float no_ink = 0.7;
+    float4 texel = sheet_at(pixel.uv);
+    float most = max(texel.r, max(texel.g, texel.b));
+    return float4(0.0, 0.0, 0.0, texel.a * saturate((no_ink - most) / (no_ink - full_ink))) * pixel.color;
 }

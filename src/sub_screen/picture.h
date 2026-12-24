@@ -15,7 +15,10 @@ namespace dilemma::sub_screen {
 enum class Paint {
     plain,
     added,
-    lettering
+    lettering,
+    glowing,
+    greyed,
+    inked
 };
 
 using Corners = std::array<ShapePoint, 4>;
@@ -45,6 +48,7 @@ struct PictureRoom {
     float most_scale = 1.0F;
 };
 
+[[nodiscard]] Corners without_edge_pixels(const Corners& image);
 [[nodiscard]] Box bounds_of(const Pictures& pictures);
 [[nodiscard]] Pictures fitted(Pictures pictures, const Point& center, const PictureRoom& room);
 [[nodiscard]] Picture placed_part(const Picture& image, const ImagePart& part);

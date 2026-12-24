@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace dilemma::sub_screen {
@@ -48,7 +49,7 @@ private:
     void fill_slots(std::span<const Tab> tabs);
     void update_tabs(Contacts contacts, FrameTouches& touches);
     void update_timer(std::optional<int> seconds_left);
-    void show_digit(const char* path, int digit);
+    void show_digit(const char* path, const std::string& image);
 
     AssetLibrary* m_assets;
     Layer m_layer;
