@@ -226,6 +226,8 @@ set(x86_sources
     src/games/booth/state_frames.cpp
     src/games/booth/state_holds.cpp
     src/games/booth/status_reads.cpp
+    src/games/booth/song_catalog.cpp
+    src/games/booth/song_wheel.cpp
     src/games/gravity_wars/appeal_card_fades.cpp
     src/games/gravity_wars/audio.cpp
     src/games/gravity_wars/clip_followers.cpp
@@ -288,12 +290,14 @@ set(x86_sources
     src/games/infinite_infection/play_offsets.cpp
     src/games/infinite_infection/saved_offsets.cpp
     src/games/infinite_infection/scene_base.cpp
+    src/games/infinite_infection/song_catalog.cpp
     src/games/infinite_infection/song_end.cpp
     src/games/infinite_infection/song_frame_starts.cpp
     src/games/infinite_infection/known_files.cpp
     src/games/infinite_infection/letter_pictures.cpp
     src/games/infinite_infection/song_previews.cpp
     src/games/infinite_infection/song_ticks.cpp
+    src/games/infinite_infection/song_wheel.cpp
     src/games/infinite_infection/stage_loading.cpp
     src/games/infinite_infection/state_formulas.cpp
     src/games/infinite_infection/state_frames.cpp
