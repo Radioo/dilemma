@@ -124,7 +124,7 @@ while ($pending.Count -or $running.Count) {
         $entry = $pending.Dequeue()
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $clangTidy
-        $info.Arguments = (@($baseArguments) + '-p' + "`"$($entry.build.Directory)`"" + "--extra-arg=--target=$($entry.build.Target)" + "`"$($entry.file)`"") -join ' '
+        $info.Arguments = (@($baseArguments) + '-p' + "`"$($entry.build.Directory)`"" + "--extra-arg=--target=$($entry.build.Target)" + '--extra-arg=/std:c++latest' + "`"$($entry.file)`"") -join ' '
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
         $info.RedirectStandardOutput = $true
