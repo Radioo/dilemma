@@ -14,6 +14,7 @@ find_package(unofficial-asiosdk CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 find_package(md4c CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(pugixml CONFIG REQUIRED)
 find_package(unordered_dense CONFIG REQUIRED)
 
 add_library(asio_host STATIC)
@@ -99,20 +100,36 @@ set(shared_sources
     src/hook/qpc_wait.cpp
     src/sub_screen/asset_library.cpp
     src/sub_screen/byte_view.cpp
+    src/sub_screen/contact_tracker.cpp
     src/sub_screen/file_bytes.cpp
+    src/sub_screen/glyph_painter.cpp
+    src/sub_screen/glyph_store.cpp
     src/sub_screen/ifs_package.cpp
     src/sub_screen/image_file.cpp
+    src/sub_screen/kana.cpp
     src/sub_screen/kbin.cpp
+    src/sub_screen/keyboard_keys.cpp
     src/sub_screen/layer.cpp
+    src/sub_screen/list_scroll.cpp
     src/sub_screen/lz77.cpp
     src/sub_screen/mesh_shape.cpp
     src/sub_screen/movie.cpp
     src/sub_screen/movie_clip.cpp
     src/sub_screen/movie_script.cpp
+    src/sub_screen/music_database.cpp
+    src/sub_screen/badge_places.cpp
     src/sub_screen/picture.cpp
+    src/sub_screen/scroll_bar.cpp
+    src/sub_screen/song.cpp
+    src/sub_screen/song_search.cpp
     src/sub_screen/strip.cpp
+    src/sub_screen/text.cpp
     src/sub_screen/texture_package.cpp
     src/sub_screen/texture_sheet.cpp
+    src/sub_screen/touch_area.cpp
+    src/sub_screen/touch_button.cpp
+    src/sub_screen/touch_effects.cpp
+    src/sub_screen/typed_words.cpp
 )
 set(x86_sources
     src/core/rtti.cpp
@@ -315,7 +332,7 @@ target_include_directories(dilemma_core PUBLIC src "${version_dir}")
 target_compile_definitions(dilemma_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(dilemma_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/W4;/WX;/utf-8;/permissive->")
 target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt dxguid dmoguids strmiids ole32 winhttp gdi32 msacm32 winmm bcrypt
-                                           md4c::md4c nlohmann_json::nlohmann_json
+                                           md4c::md4c nlohmann_json::nlohmann_json pugixml::pugixml
                                            unordered_dense::unordered_dense)
 
 add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
@@ -335,6 +352,7 @@ enable_testing()
 set(test_sources
     tests/afp_math_test.cpp
     tests/afp_pose_test.cpp
+    tests/badge_places_test.cpp
     tests/afp_clip_params_test.cpp
     tests/clip_follow_test.cpp
     tests/vertex_colors_test.cpp
@@ -352,8 +370,10 @@ set(test_sources
     tests/display_sync_test.cpp
     tests/lane_place_test.cpp
     tests/dsound_emu_test.cpp
+    tests/contact_tracker_test.cpp
     tests/keypad_presses_test.cpp
     tests/millisecond_text_test.cpp
+    tests/text_test.cpp
     tests/knob_filter_test.cpp
     tests/glide_test.cpp
     tests/menu_poses_test.cpp
@@ -371,7 +391,11 @@ set(test_sources
     tests/release_version_test.cpp
     tests/song_clock_test.cpp
     tests/offset_text_test.cpp
+    tests/slide_cue_test.cpp
     tests/song_position_test.cpp
+    tests/list_scroll_test.cpp
+    tests/song_search_test.cpp
+    tests/typed_words_test.cpp
     tests/wasapi_emu_test.cpp
     tests/placing_steps_test.cpp
     tests/drawn_counters_test.cpp
