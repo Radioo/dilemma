@@ -97,12 +97,20 @@ set(shared_sources
     src/hook/game_log.cpp
     src/hook/game_module.cpp
     src/hook/qpc_wait.cpp
+    src/sub_screen/asset_library.cpp
     src/sub_screen/byte_view.cpp
     src/sub_screen/file_bytes.cpp
     src/sub_screen/ifs_package.cpp
+    src/sub_screen/image_file.cpp
     src/sub_screen/kbin.cpp
+    src/sub_screen/layer.cpp
     src/sub_screen/lz77.cpp
     src/sub_screen/mesh_shape.cpp
+    src/sub_screen/movie.cpp
+    src/sub_screen/movie_clip.cpp
+    src/sub_screen/movie_script.cpp
+    src/sub_screen/picture.cpp
+    src/sub_screen/strip.cpp
     src/sub_screen/texture_package.cpp
     src/sub_screen/texture_sheet.cpp
 )
