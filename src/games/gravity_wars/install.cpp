@@ -12,6 +12,7 @@
 #include "games/gravity_wars/known_files.h"
 #include "games/gravity_wars/letter_pictures.h"
 #include "games/gravity_wars/lobby_jump.h"
+#include "games/gravity_wars/package_waits.h"
 #include "games/gravity_wars/play_offsets.h"
 #include "games/gravity_wars/saved_offsets.h"
 #include "games/gravity_wars/second_update.h"
@@ -117,6 +118,9 @@ void install_music_select()
     }
     if (!known_files::install()) {
         game_log::write("music select: unknown build, song files are looked up on the game thread");
+    }
+    if (!package_waits::install()) {
+        game_log::write("music select: unknown build, the game waits up to 20 ms for each package");
     }
 }
 

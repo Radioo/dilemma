@@ -169,6 +169,7 @@ set(x86_sources
     src/games/gravity_wars/clip_placing_steps.cpp
     src/games/gravity_wars/counting_draws.cpp
     src/games/gravity_wars/clip_tints.cpp
+    src/games/gravity_wars/package_waits.cpp
     src/games/gravity_wars/song_monitor.cpp
     src/games/gravity_wars/decide_panel.cpp
     src/games/gravity_wars/known_files.cpp
