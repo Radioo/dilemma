@@ -65,6 +65,7 @@ set(shared_sources
     src/core/release_page.cpp
     src/core/release_version.cpp
     src/core/song_clock.cpp
+    src/core/millisecond_text.cpp
     src/core/offset_text.cpp
     src/core/song_position.cpp
     src/core/wasapi_emu.cpp
@@ -105,6 +106,7 @@ set(x86_sources
     src/features/amp_volume.cpp
     src/features/asio_device.cpp
     src/features/fast_slow_indicator.cpp
+    src/features/fast_slow_options.cpp
     src/features/input_hold.cpp
     src/features/knob_queries_x86.cpp
     src/features/laser_places.cpp
@@ -335,6 +337,7 @@ set(test_sources
     tests/lane_place_test.cpp
     tests/dsound_emu_test.cpp
     tests/keypad_presses_test.cpp
+    tests/millisecond_text_test.cpp
     tests/knob_filter_test.cpp
     tests/glide_test.cpp
     tests/menu_poses_test.cpp
@@ -382,6 +385,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         tests/switch_holds_test.cpp
         tests/step_holds_test.cpp
         tests/task_attaches_test.cpp
+        tests/fast_slow_options_test.cpp
         tests/near_timing_test.cpp
         tests/play_offsets_test.cpp
         tests/register_calls_test.cpp

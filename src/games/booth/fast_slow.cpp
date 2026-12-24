@@ -26,6 +26,7 @@ namespace {
 constexpr CodeSite bitmap_info{0x96FA0, {0x8B, 0x44, 0x24, 0x20, 0x8B}};
 constexpr CodeSite game_work_reset{0x559D0, {0x53, 0x56, 0x57, 0x8B, 0x79}};
 constexpr CodeSite near_judged{0x52FEE, {0x8B, 0x86, 0xB4, 0x3B, 0x00}};
+constexpr CodeSite critical_judged{0x52F46, {0x8B, 0x43, 0x1C, 0xE8, 0xC2}};
 constexpr CodeSite result_counts_shown{0x613AA, {0xA1, 0x1C, 0x54, 0x0F, 0x10}};
 constexpr game::Global<std::int32_t> result_near_count{0xF5418};
 
@@ -113,6 +114,7 @@ struct Shown {
 
 safetyhook::InlineHook g_reset_hook;
 safetyhook::MidHook g_near_hook;
+safetyhook::MidHook g_critical_hook;
 safetyhook::MidHook g_result_hook;
 Shown g_shown;
 
@@ -125,6 +127,11 @@ int __fastcall hooked_game_work_reset(std::uintptr_t work, void*, std::uintptr_t
 void on_near_judged(safetyhook::Context& ctx)
 {
     near_timing::record(cGameGeoTex::lane_offset.get(ctx.esi)[ctx.edi]);
+}
+
+void on_critical_judged(safetyhook::Context& ctx)
+{
+    near_timing::record_critical(static_cast<std::int32_t>(ctx.ecx));
 }
 
 std::uintptr_t child_at_depth(std::uintptr_t clip, int depth)
@@ -417,11 +424,12 @@ void show_latest_near(std::uintptr_t hud)
 bool install()
 {
     if (!game::matches(bitmap_info) || !game::matches(game_work_reset) || !game::matches(near_judged)
-        || !game::matches(result_counts_shown)) {
+        || !game::matches(critical_judged) || !game::matches(result_counts_shown)) {
         return false;
     }
     g_reset_hook = game::inline_hook_at(game_work_reset, &hooked_game_work_reset);
     g_near_hook = game::mid_hook_at(near_judged, on_near_judged);
+    g_critical_hook = game::mid_hook_at(critical_judged, on_critical_judged);
     g_result_hook = game::mid_hook_at(result_counts_shown, on_result_counts_shown);
     return true;
 }
