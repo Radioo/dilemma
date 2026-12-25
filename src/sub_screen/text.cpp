@@ -44,9 +44,22 @@ void squeeze(Pictures& pictures, float factor)
     }
 }
 
+void move_to_center(Pictures& pictures, const Point& center)
+{
+    const Box bounds = bounds_of(pictures);
+    const float left = std::floor(center.x - bounds.right * units::half);
+    const float top = std::floor(center.y - bounds.bottom * units::half);
+    for (Picture& picture : pictures) {
+        for (ShapePoint& corner : picture.corners) {
+            corner.x += left;
+            corner.y += top;
+        }
+    }
 }
 
-Pictures written(const Text& text, float most_width)
+}
+
+Pictures written(const Text& text, const Point& center, float most_width)
 {
     Pictures pictures;
     float pen = text.empty() ? 0.0F : text.front().start;
@@ -62,6 +75,7 @@ Pictures written(const Text& text, float most_width)
     if (width > most_width) {
         squeeze(pictures, most_width / width);
     }
+    move_to_center(pictures, center);
     return pictures;
 }
 

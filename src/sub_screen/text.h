@@ -57,7 +57,7 @@ struct TextPlace {
 };
 
 [[nodiscard]] float width_of(const Text& text);
-[[nodiscard]] Pictures written(const Text& text, float most_width);
+[[nodiscard]] Pictures written(const Text& text, const Point& center, float most_width);
 void draw_text(DrawList& list, const Text& text, const TextPlace& place);
 
 }

@@ -222,8 +222,7 @@ void SearchPage::show_name(const std::string& path, const Name& name, const Name
     if (MovieClip* clip = m_layer.clip().find(path)) {
         const Text text = m_texts->text({.face = Face::words, .size = room.letter_size}, name.words);
         const Point middle = clip->origin();
-        clip->set_pictures(
-            fitted(written(text, room.room.width), {.x = middle.x, .y = middle.y - room.lift}, room.room));
+        clip->set_pictures(written(text, {.x = middle.x, .y = middle.y - room.lift}, room.room.width));
     }
 }
 
