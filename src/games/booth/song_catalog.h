@@ -11,11 +11,7 @@ namespace dilemma::booth::song_catalog {
 inline constexpr std::size_t chart_count = 3;
 inline constexpr int highest_level = 15;
 
-struct SongFiles {
-    std::filesystem::path game;
-    std::filesystem::path names;
-};
-
-[[nodiscard]] dilemma::sub_screen::Songs read(const SongFiles& files, const dilemma::sub_screen::AssetLibrary& assets);
+[[nodiscard]] dilemma::sub_screen::Songs read(
+    const std::filesystem::path& database, const dilemma::sub_screen::AssetLibrary& assets);
 
 }

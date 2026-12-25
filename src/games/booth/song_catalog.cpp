@@ -1,13 +1,16 @@
 #include "games/booth/song_catalog.h"
 
+#include "hook/own_files.h"
 #include "sub_screen/music_database.h"
 #include "sub_screen/song_search.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <map>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -31,15 +34,15 @@ struct Names {
 
 using NamesById = std::map<std::size_t, Names>;
 
-NamesById read_names(const std::filesystem::path& file)
+NamesById read_names(std::span<const std::uint8_t> file)
 {
-    const pugi::xml_document document = load_music_database(file);
+    pugi::xml_document document;
+    document.load_buffer(file.data(), file.size(), pugi::parse_default, pugi::encoding_utf8);
     NamesById names;
-    for (const pugi::xml_node& music : document.document_element().children("music")) {
-        const pugi::xml_node info = music.child("info");
-        names.emplace(music.attribute("id").as_uint(),
-            Names{.title = wide_from_shift_jis(info.child_value("title_name")),
-                .artist = wide_from_shift_jis(info.child_value("artist_name"))});
+    for (const pugi::xml_node& song : document.document_element().children("song")) {
+        names.emplace(song.attribute("id").as_uint(),
+            Names{.title = pugi::as_wide(song.attribute("title").value()),
+                .artist = pugi::as_wide(song.attribute("artist").value())});
     }
     return names;
 }
@@ -97,10 +100,10 @@ Song read_song(const pugi::xml_node& music, const NamesById& names)
 
 }
 
-Songs read(const SongFiles& files, const AssetLibrary& assets)
+Songs read(const std::filesystem::path& database, const AssetLibrary& assets)
 {
-    const NamesById names = read_names(files.names);
-    const pugi::xml_document document = load_music_database(files.game);
+    const NamesById names = read_names(own_file(L"booth_song_names"));
+    const pugi::xml_document document = load_music_database(database);
     Songs songs;
     for (const pugi::xml_node& music : document.document_element().children("music")) {
         read_charts(music, assets, songs.emplace_back(read_song(music, names)));

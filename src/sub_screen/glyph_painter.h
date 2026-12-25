@@ -6,10 +6,11 @@
 
 #include <windows.h>
 
-#include <filesystem>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 namespace dilemma::sub_screen {
 
@@ -32,14 +33,20 @@ struct PaintedGlyph {
     int rise = 0;
 };
 
+enum class SizedBy {
+    line,
+    letter
+};
+
 struct FontFace {
     std::wstring name;
     BYTE charset = ANSI_CHARSET;
+    SizedBy sized_by = SizedBy::line;
 };
 
 class GlyphPainter {
 public:
-    GlyphPainter(const std::filesystem::path& font_file, FontFace face);
+    GlyphPainter(std::vector<std::uint8_t> font, FontFace face);
 
     [[nodiscard]] PaintedGlyph paint(const TextStyle& style, wchar_t letter) const;
     [[nodiscard]] PaintedGlyph paint(const TextStyle& style, const LetterPicture& letter) const;

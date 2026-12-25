@@ -24,7 +24,7 @@ void PanelLoader::run(const Plan& plan)
 void PanelLoader::load(const Plan& plan)
 {
     AssetLibrary assets(plan.panel_tint);
-    add_panel_files(assets, plan.graphics);
+    add_panel_files(assets);
     hand_over(assets);
     for (const ImageFile& images : plan.images) {
         add_image_file(assets, images);

@@ -11,9 +11,7 @@
 
 #include <array>
 #include <cctype>
-#include <climits>
 #include <format>
-#include <fstream>
 #include <utility>
 
 namespace dilemma::sub_screen {
@@ -22,7 +20,6 @@ namespace {
 
 constexpr std::uint32_t signature = 0x6CAD8F89;
 constexpr std::size_t flags_field = 4;
-constexpr std::size_t build_time_field = 8;
 constexpr std::size_t data_offset_field = 16;
 constexpr std::size_t header_size = 20;
 constexpr std::size_t md5_size = 16;
@@ -94,17 +91,6 @@ std::string md5_text(std::string_view text)
         std::format_to(std::back_inserter(digits), "{:02x}", byte);
     }
     return digits;
-}
-
-std::uint32_t ifs_build_time(const std::filesystem::path& file)
-{
-    std::ifstream input(file, std::ios::binary);
-    input.seekg(build_time_field);
-    std::uint32_t seconds = 0;
-    for (std::size_t byte = 0; byte < sizeof(seconds); ++byte) {
-        seconds = seconds << CHAR_BIT | static_cast<std::uint8_t>(input.get());
-    }
-    return input ? seconds : 0;
 }
 
 IfsPackage::IfsPackage(std::vector<std::uint8_t> bytes) : m_bytes(std::move(bytes))

@@ -30,8 +30,7 @@ enum class GameScene {
 struct GamePictures {
     sub_screen::SheetTint panel_tint = sub_screen::SheetTint::none;
     sub_screen::ImageFiles (*files)(const std::filesystem::path& game_graphics) = nullptr;
-    sub_screen::Songs (*dress_and_list_songs)(sub_screen::AssetLibrary& assets, const std::filesystem::path& nabla_data)
-        = nullptr;
+    sub_screen::Songs (*dress_and_list_songs)(sub_screen::AssetLibrary& assets) = nullptr;
 };
 
 template <typename T, std::uintptr_t Rva> T held_in_global(const safetyhook::Context&)

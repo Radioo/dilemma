@@ -108,6 +108,7 @@ set(shared_sources
     src/hook/build.cpp
     src/hook/display_scan.cpp
     src/hook/game_log.cpp
+    src/hook/own_files.cpp
     src/hook/game_module.cpp
     src/hook/qpc_wait.cpp
     src/sub_screen/asset_library.cpp
@@ -430,7 +431,13 @@ target_link_libraries(dilemma_core PUBLIC safetyhook::safetyhook asio_host avrt 
                                            md4c::md4c nlohmann_json::nlohmann_json pugixml::pugixml
                                            unordered_dense::unordered_dense)
 
-add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc")
+set(asset_dir "${CMAKE_CURRENT_SOURCE_DIR}/assets/sub_screen")
+set(assets "${asset_dir}/sub_screen.rc")
+set_source_files_properties("${assets}" PROPERTIES
+    INCLUDE_DIRECTORIES "${asset_dir}"
+    OBJECT_DEPENDS "${asset_dir}/pictures.ifs;${asset_dir}/words.ttf;${asset_dir}/letters.bin;${asset_dir}/booth_song_names.xml")
+
+add_library(dilemma SHARED src/dllmain.cpp "${version_dir}/dilemma_version.rc" "${assets}")
 target_link_libraries(dilemma PRIVATE dilemma_core)
 
 add_executable(dilemma_default_ini src/default_ini.cpp)
@@ -525,6 +532,7 @@ set(test_sources
 )
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     list(APPEND test_sources
+        tests/booth_song_catalog_test.cpp
         tests/closed_screens_test.cpp
         tests/boundary_test.cpp
         tests/demo_end_test.cpp
@@ -543,7 +551,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         tests/tick_units_test.cpp
     )
 endif()
-add_executable(dilemma_tests ${test_sources})
+add_executable(dilemma_tests ${test_sources} "${assets}")
 target_include_directories(dilemma_tests PRIVATE tests)
 target_link_libraries(dilemma_tests PRIVATE dilemma_core Catch2::Catch2WithMain)
 include(Catch)

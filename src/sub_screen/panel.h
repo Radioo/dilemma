@@ -18,7 +18,7 @@
 namespace dilemma::sub_screen {
 
 struct Plan {
-    std::filesystem::path graphics;
+    std::filesystem::path game_graphics;
     SheetTint panel_tint = SheetTint::none;
     ImageFiles images;
     std::function<Songs(AssetLibrary&)> dress_and_list_songs;

@@ -1,7 +1,6 @@
 #include "sub_screen/glyph_painter.h"
 
 #include "core/units.h"
-#include "sub_screen/file_bytes.h"
 
 #include <algorithm>
 #include <array>
@@ -57,8 +56,9 @@ struct LetterPlace {
     int top = 0;
 };
 
-GdiObject create_font(const FontFace& face, int height)
+GdiObject create_font(const FontFace& face, int size)
 {
+    const int height = face.sized_by == SizedBy::letter ? -size : size;
     return GdiObject(CreateFontW(height, 0, 1, 0, FW_NORMAL, FALSE, FALSE, FALSE, face.charset, OUT_TT_ONLY_PRECIS,
         CLIP_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH, face.name.c_str()));
 }
@@ -182,11 +182,10 @@ std::array<std::uint8_t, bytes_per_pixel> mixed(int outline, int letter)
 
 }
 
-GlyphPainter::GlyphPainter(const std::filesystem::path& font_file, FontFace face) : m_face(std::move(face))
+GlyphPainter::GlyphPainter(std::vector<std::uint8_t> font, FontFace face) : m_face(std::move(face))
 {
-    std::vector<std::uint8_t> bytes = read_file(font_file);
     DWORD fonts = 0;
-    m_font.reset(AddFontMemResourceEx(bytes.data(), static_cast<DWORD>(bytes.size()), nullptr, &fonts));
+    m_font.reset(AddFontMemResourceEx(font.data(), static_cast<DWORD>(font.size()), nullptr, &fonts));
     if (m_font == nullptr) {
         throw std::runtime_error("Windows refused the sub screen font");
     }

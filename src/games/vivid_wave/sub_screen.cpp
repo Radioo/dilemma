@@ -59,7 +59,7 @@ IDirect3DDevice9* device(const safetyhook::Context& ctx)
     return game_app::device.get(ctx.rdi);
 }
 
-dilemma::sub_screen::Songs dress_and_list_songs(dilemma::sub_screen::AssetLibrary& assets, const std::filesystem::path&)
+dilemma::sub_screen::Songs dress_and_list_songs(dilemma::sub_screen::AssetLibrary& assets)
 {
     sub_screen_art::dress(assets);
     return song_catalog::read(game_songs, assets);

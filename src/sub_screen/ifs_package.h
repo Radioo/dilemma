@@ -14,7 +14,6 @@ namespace dilemma::sub_screen {
 
 [[nodiscard]] std::string escaped_ifs_name(std::string_view name);
 [[nodiscard]] std::string md5_text(std::string_view text);
-[[nodiscard]] std::uint32_t ifs_build_time(const std::filesystem::path& file);
 
 class IfsPackage {
 public:

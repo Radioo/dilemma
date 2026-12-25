@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <map>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace dilemma::sub_screen {
@@ -23,7 +22,6 @@ struct SizedLetter {
 
 using LetterAtlas = std::map<SizedLetter, LetterPicture>;
 
-[[nodiscard]] LetterPicture with_even_margins(const LetterPicture& letter, int margin);
-[[nodiscard]] LetterAtlas read_letter_atlas(std::span<const std::uint8_t> library);
+[[nodiscard]] LetterAtlas read_letter_atlas(std::span<const std::uint8_t> file);
 
 }

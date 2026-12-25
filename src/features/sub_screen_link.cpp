@@ -8,17 +8,14 @@
 #include "hook/game_module.h"
 #include "hook/stack_values.h"
 #include "sub_screen/display.h"
-#include "sub_screen/panel_files.h"
 #include "sub_screen/panel_loader.h"
 #include "sub_screen/request.h"
 #include "sub_screen/session.h"
 
 #include <cstdint>
 #include <exception>
-#include <filesystem>
 #include <format>
 #include <memory>
-#include <optional>
 #include <utility>
 #include <variant>
 
@@ -217,12 +214,6 @@ bool hook_display(const DisplaySites& sites)
 
 bool start_panel(const Layout& layout)
 {
-    const std::optional<std::filesystem::path> graphics
-        = sub_screen::find_panel_graphics(std::filesystem::current_path());
-    if (!graphics) {
-        game_log::write("sub screen: not shown, no SOUND VOLTEX NABLA folder next to this game's folder");
-        return true;
-    }
     if (!address_space_is_large()) {
         return true;
     }
@@ -230,11 +221,10 @@ bool start_panel(const Layout& layout)
         return false;
     }
     const GamePictures& pictures = layout.pictures;
-    g_loader = sub_screen::start_loading({.graphics = *graphics,
+    g_loader = sub_screen::start_loading({.game_graphics = game_graphics,
         .panel_tint = pictures.panel_tint,
         .images = pictures.files(game_graphics),
-        .dress_and_list_songs = [dress = pictures.dress_and_list_songs, nabla_data = graphics->parent_path()](
-                                    sub_screen::AssetLibrary& assets) { return dress(assets, nabla_data); }});
+        .dress_and_list_songs = pictures.dress_and_list_songs});
     return true;
 }
 

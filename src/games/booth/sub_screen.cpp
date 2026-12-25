@@ -70,11 +70,10 @@ GameScene scene()
     }
 }
 
-dilemma::sub_screen::Songs dress_and_list_songs(
-    dilemma::sub_screen::AssetLibrary& assets, const std::filesystem::path& nabla_data)
+dilemma::sub_screen::Songs dress_and_list_songs(dilemma::sub_screen::AssetLibrary& assets)
 {
     sub_screen_art::dress(assets);
-    return song_catalog::read({.game = game_songs, .names = nabla_data / "others/music_db.xml"}, assets);
+    return song_catalog::read(game_songs, assets);
 }
 
 constexpr sub_screen_link::Layout link_sites{

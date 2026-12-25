@@ -8,7 +8,7 @@
 namespace dilemma::sub_screen {
 
 Panel::Panel(const Plan& plan, AssetLibrary assets)
-    : m_assets(std::move(assets)), m_glyphs(m_assets, panel_fonts(plan.graphics), panel_letters(plan.graphics)),
+    : m_assets(std::move(assets)), m_glyphs(m_assets, panel_fonts(plan.game_graphics), panel_letters()),
       m_screen(m_assets, plan.dress_and_list_songs(m_assets), m_glyphs, std::random_device{}())
 {
 }

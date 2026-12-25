@@ -1,0 +1,4 @@
+pictures DILEMMA "pictures.ifs"
+words DILEMMA "words.ttf"
+letters DILEMMA "letters.bin"
+booth_song_names DILEMMA "booth_song_names.xml"
